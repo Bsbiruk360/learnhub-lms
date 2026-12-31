@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="lms" ng-csp="no-unsafe-eval">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LearnHub | Learning Management System</title>
+  <link href="vendor/bootstrap-5.3.3.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+  <link rel="icon" href="brand-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="brand-icon.png">
+</head>
+<body ng-controller="MainCtrl" ng-class="{'theme-dark': darkMode}">
+
+  <!-- LOGIN / REGISTER -->
+  <div class="auth-page" ng-cloak ng-show="ready && !user">
+    <aside class="auth-side">
+      <div class="auth-brand"><img class="auth-brand-logo" src="brand-logo.png" alt="LearnHub LMS"></div>
+      <h1>Learn new skills at your own pace.</h1>
+      <p>Pick a course, tick off each lesson and watch your progress grow.</p>
+      <ul>
+        <li>Courses from experienced instructors</li>
+        <li>Your progress saved for every lesson</li>
+        <li>One dashboard for everything you study</li>
+      </ul>
+    </aside>
+
+    <section class="auth-main">
+      <div class="auth-card">
+        <h2 class="auth-title">{{authMode=='login' ? 'Welcome back' : 'Create your student account'}}</h2>
+        <p class="auth-sub">{{authMode=='login' ? 'Sign in to continue learning.' : 'Register to start enrolling in courses.'}}</p>
+
+        <div class="auth-tabs">
+          <button type="button" ng-class="{active: authMode=='login'}" ng-click="setMode('login')">Sign in</button>
+          <button type="button" ng-class="{active: authMode=='register'}" ng-click="setMode('register')">Register</button>
+        </div>
+
+        <div class="alert alert-danger py-2 small" ng-show="message">{{message}}</div>
+
+        <form ng-show="authMode=='login'" ng-submit="login()">
+          <div class="mb-3">
+            <label class="form-label" for="loginEmail">Email</label>
+            <input id="loginEmail" type="email" class="form-control" ng-model="log.email" autocomplete="email" placeholder="you@example.com" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="loginPassword">Password</label>
+            <div class="input-group" pw-field><input id="loginPassword" type="password" class="form-control" ng-model="log.password" autocomplete="current-password" required><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div>
+          </div>
+          <button class="btn btn-brand w-100" type="submit">Sign in</button>
+          <p class="switch">New here? <a href="#" ng-click="setMode('register'); $event.preventDefault()">Register</a></p>
+        </form>
+
+        <form name="regForm" ng-show="authMode=='register'" ng-submit="register()" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="registerName">Full name</label>
+            <input id="registerName" type="text" class="form-control" name="name" ng-model="reg.name" autocomplete="name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="registerEmail">Email</label>
+            <input id="registerEmail" type="email" class="form-control" name="email" ng-model="reg.email" autocomplete="email" placeholder="you@example.com" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="registerPassword">Password</label>
+            <div class="input-group" pw-field><input id="registerPassword" type="password" class="form-control" name="pw" ng-model="reg.password" autocomplete="new-password" ng-minlength="8" required><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div>
+            <div class="form-text">At least 8 characters.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="registerConfirm">Confirm password</label>
+            <div class="input-group" pw-field><input id="registerConfirm" type="password" class="form-control" name="pw2" ng-model="reg.confirm" autocomplete="new-password" required><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div>
+            <div class="text-danger small mt-1" ng-show="reg.confirm && reg.password !== reg.confirm">The passwords do not match.</div>
+          </div>
+          <div class="text-danger small mb-2" ng-show="regForm.$submitted && regForm.$invalid">
+            Enter your name, a valid email and a longer password.
+          </div>
+          <button class="btn btn-brand w-100" type="submit">Register</button>
+          <p class="switch">Already registered? <a href="#" ng-click="setMode('login'); $event.preventDefault()">Sign in</a></p>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- APP -->
+  <div ng-cloak ng-show="ready && user">
+    <div class="app-shell v22-theme" ng-class="{ 'sidebar-collapsed': sidebarCollapsed, 'mobile-nav-open': mobileNavOpen, 'instructor-mode': role() === 'instructor' }">
+      <aside class="app-sidebar no-print" aria-label="Main navigation">
+        <div class="sidebar-brand">
+          <img class="sidebar-brand-emblem" src="brand-icon.png" alt=""><span class="brand-word">LearnHub</span>
+          <button type="button" class="sidebar-collapse" ng-click="toggleSidebar()" ng-attr-aria-label="{{sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}}" ng-attr-title="{{sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}}"><svg class="ui-icon collapse-chevron" ng-if="sidebarCollapsed" aria-hidden="true"><use href="/vendor/tabler-icons.svg#chevron-right"></use></svg><svg class="ui-icon collapse-chevron" ng-if="!sidebarCollapsed" aria-hidden="true"><use href="/vendor/tabler-icons.svg#chevron-left"></use></svg></button>
+        </div>
+        <div class="sidebar-user">
+          <span class="avatar sidebar-avatar"><img ng-show="user.photo" ng-src="{{user.photo}}" alt=""><span ng-hide="user.photo">{{initial()}}</span></span>
+          <span class="sidebar-user-copy"><strong>{{user.name}}</strong><small>{{role() | uppercase}}</small></span>
+        </div>
+        <div class="sidebar-section-label" ng-if="role() === 'student'">WORKSPACE</div>
+        <nav class="sidebar-nav" ng-if="role() === 'student'" aria-label="Student workspace">
+          <button type="button" aria-label="My dashboard" title="My dashboard" ng-class="{active: page === 'dashboard'}" ng-click="go('dashboard'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#home"></use></svg><span class="nav-label">My dashboard</span></button>
+          <button type="button" aria-label="Course catalog" title="Course catalog" ng-class="{active: page === 'courses'}" ng-click="go('courses'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg><span class="nav-label">Course catalog</span></button>
+          <button type="button" aria-label="Community" title="Community" ng-class="{active: page === 'community'}" ng-click="go('community'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#messages"></use></svg><span class="nav-label">Community</span></button>
+        </nav>
+
+        <div class="sidebar-instructor-navigation" ng-if="role() === 'instructor'">
+          <div class="sidebar-section-label">INSTRUCTOR PANEL</div>
+          <nav class="sidebar-nav sidebar-instructor-nav" aria-label="Instructor overview">
+            <button type="button" aria-label="Overview" title="Overview" ng-class="{active: page === 'teach' && instructorNavFocus !== 'courses'}" ng-click="showInstructorOverview()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#layout-dashboard"></use></svg><span class="nav-label">Overview</span></button>
+          </nav>
+          <div class="sidebar-section-label sidebar-section-spaced">TEACHING</div>
+          <nav class="sidebar-nav sidebar-instructor-nav" aria-label="Teaching workspace">
+            <button type="button" aria-label="My courses" title="My courses" ng-class="{active: (page === 'teach' && instructorNavFocus === 'courses') || page === 'editor' || page === 'manage'}" ng-click="showInstructorCourses()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg><span class="nav-label">My courses</span></button>
+            <button type="button" aria-label="Create a course" title="Create a course" ng-click="newCourse(); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#plus"></use></svg><span class="nav-label">Create a course</span></button>
+          </nav>
+          <div class="sidebar-section-label sidebar-section-spaced">WORKSPACE</div>
+          <nav class="sidebar-nav sidebar-instructor-nav" aria-label="Workspace">
+            <button type="button" aria-label="Course catalog" title="Course catalog" ng-class="{active: page === 'courses'}" ng-click="go('courses'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg><span class="nav-label">Course catalog</span></button>
+            <button type="button" aria-label="Community" title="Community" ng-class="{active: page === 'community'}" ng-click="go('community'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#messages"></use></svg><span class="nav-label">Community</span></button>
+          </nav>
+        </div>
+
+        <div class="sidebar-admin-navigation" ng-if="isAdmin()">
+          <div class="sidebar-section-label">ADMIN PANEL</div>
+          <nav class="sidebar-nav sidebar-admin-nav" role="tablist" aria-label="Admin overview">
+            <button type="button" role="tab" aria-label="Overview" title="Overview" ng-class="{active: page === 'admin' && admActive() === 'overview'}" aria-selected="{{page === 'admin' && admActive() === 'overview' ? 'true' : 'false'}}" ng-click="admTab('overview'); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#layout-dashboard"></use></svg><span class="nav-label">Overview</span></button>
+          </nav>
+          <div class="sidebar-section-label sidebar-section-spaced">MANAGEMENT</div>
+          <nav class="sidebar-nav sidebar-admin-nav" role="tablist" aria-label="Admin management">
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'students'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span><span class="sidebar-admin-count">{{admCount(t.id)}}</span></button>
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'instructors'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span><span class="sidebar-admin-count">{{admCount(t.id)}}</span></button>
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'admins'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span><span class="sidebar-admin-count">{{admCount(t.id)}}</span></button>
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'courses'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span><span class="sidebar-admin-count">{{admCount(t.id)}}</span></button>
+          </nav>
+          <div class="sidebar-section-label sidebar-section-spaced">PLATFORM</div>
+          <nav class="sidebar-nav sidebar-admin-nav" role="tablist" aria-label="Admin platform">
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'announcements'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span></button>
+            <button type="button" role="tab" ng-repeat="t in admTabs | filter:{id:'backups'}" aria-label="{{t.label}}" title="{{t.label}}" ng-class="{active: page === 'admin' && admActive() === t.id}" aria-selected="{{page === 'admin' && admActive() === t.id ? 'true' : 'false'}}" ng-click="admTab(t.id); closeMobileNav()"><svg class="nav-icon sidebar-admin-icon ui-icon" aria-hidden="true"><use ng-attr-href="/vendor/tabler-icons.svg#{{t.icon}}"></use></svg><span class="nav-label">{{t.label}}</span></button>
+          </nav>
+          <div class="sidebar-section-label sidebar-section-spaced">WORKSPACE</div>
+          <nav class="sidebar-nav" aria-label="Workspace">
+            <button type="button" aria-label="Course catalog" title="Course catalog" ng-class="{active: page === 'courses'}" ng-click="go('courses'); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg><span class="nav-label">Course catalog</span></button>
+          </nav>
+        </div>
+        <div class="sidebar-section-label sidebar-section-spaced">PERSONAL</div>
+        <nav class="sidebar-nav">
+          <button type="button" aria-label="My profile" title="My profile" ng-class="{active: page === 'profile'}" ng-click="openProfile(); closeMobileNav()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#user-circle"></use></svg><span class="nav-label">My profile</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <button type="button" class="sidebar-theme" ng-attr-aria-label="{{themeLabel}}" ng-attr-title="{{themeLabel}}" ng-click="toggleTheme()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#moon"></use></svg><span class="nav-label">{{themeLabel}}</span></button>
+          <button type="button" class="sidebar-signout" aria-label="Sign out" title="Sign out" ng-click="logout()"><svg class="nav-icon ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#logout"></use></svg><span class="nav-label">Sign out</span></button>
+        </div>
+      </aside>
+      <div class="sidebar-scrim" ng-click="closeMobileNav()"></div>
+      <div class="app-main-column">
+        <header class="app-topbar no-print">
+          <div class="topbar-leading">
+            <button type="button" class="mobile-menu" ng-click="toggleMobileNav()" aria-label="Open navigation"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#menu-2"></use></svg></button>
+            <div class="topbar-context"><span class="topbar-eyebrow">LEARNHUB / {{role() | uppercase}}</span><strong>{{pageTitle()}}</strong></div>
+          </div>
+          <div class="topbar-actions">
+            <form class="global-search" ng-submit="go('courses')"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#search"></use></svg><input type="search" ng-model="search" placeholder="Search courses..." aria-label="Search courses"></form>
+            <button type="button" class="topbar-icon-button mobile-search" ng-click="go('courses')" aria-label="Search courses" title="Search courses"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#search"></use></svg></button>
+            <div class="notif-wrap">
+              <button type="button" class="topbar-icon-button" ng-click="toggleNotifs()" aria-haspopup="true" aria-expanded="{{notif.open ? 'true' : 'false'}}" title="Notifications" aria-label="Notifications"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#bell"></use></svg><i class="topbar-unread" ng-show="notif.unread"></i></button>
+              <div class="notif-panel" ng-if="notif.open" role="region" aria-label="Notifications">
+                <div class="notif-head"><b>Notifications</b><button type="button" class="btn btn-link btn-sm p-0" ng-show="notif.unread" ng-click="readAll()">Mark all as read</button></div>
+                <p class="meta notif-empty" ng-hide="notif.items.length">No notifications yet.</p>
+                <button type="button" class="notif-item" ng-repeat="n in notif.items" ng-class="{unread: !n.readAt}" ng-click="openNotif(n)"><span class="notif-text">{{n.text}}</span><small class="meta">{{ago(n.createdAt)}}</small></button>
+              </div>
+            </div>
+            <button type="button" class="topbar-profile" ng-click="openProfile()"><span class="avatar avatar-sm"><img ng-show="user.photo" ng-src="{{user.photo}}" alt=""><span ng-hide="user.photo">{{initial()}}</span></span><span class="topbar-profile-name">{{user.name}}</span><span class="profile-chevron">⌄</span></button>
+          </div>
+        </header>
+    <main class="workspace-main">
+      <div class="alert no-print" ng-class="isError ? 'alert-danger' : 'alert-success'" ng-show="message" role="alert">{{message}}</div>
+
+      <!-- COURSES -->
+      <section ng-show="page=='community'">
+        <div class="page-head"><h2>Learning community</h2>
+          <p ng-if="role() === 'student'">Join scheduled classes, discuss lessons, chat with your course community, and get help studying your course materials.</p>
+          <p ng-if="role() === 'instructor'">Schedule classes for courses you teach, support your students, discuss course topics, and use the study helper.</p>
+        </div>
+        <nav class="tabs community-tabs" aria-label="Community categories">
+          <button type="button" ng-class="{active: communityTab === 'classes'}" ng-click="communityTab='classes'">Live classes</button>
+          <button type="button" ng-class="{active: communityTab === 'discussions'}" ng-click="communityTab='discussions'">Discussions</button>
+          <button type="button" ng-class="{active: communityTab === 'chat'}" ng-click="communityTab='chat'">Course chat</button>
+          <button type="button" ng-class="{active: communityTab === 'study'}" ng-click="communityTab='study'">Study helper</button>
+        </nav>
+        <div class="panel p-4" ng-show="communityTab === 'classes'">
+          
+          <p class="text-muted small" ng-if="role() === 'instructor'">Schedule classes for courses you teach. Enrolled students will receive a notification.</p>
+          <p class="text-muted small" ng-if="role() === 'student'">Upcoming classes for courses you are enrolled in.</p>
+          <form ng-submit="scheduleClass()" ng-show="role() === 'instructor'" class="row g-2 mb-3">
+            <div class="col-12"><label class="form-label">Course</label><select class="form-select" ng-model="newClass.courseId" ng-options="c.id as c.title for c in courses | filter:ownedCourse" required><option value="">Choose a course</option></select></div>
+            <div class="col-md-7"><label class="form-label">Class title</label><input class="form-control" ng-model="newClass.title" maxlength="120" required placeholder="e.g. Weekly Q&A"></div>
+            <div class="col-md-5"><label class="form-label">Start date &amp; time</label><input class="form-control" type="datetime-local" ng-model="newClass.startsAt" required></div>
+            <div class="col-md-4"><label class="form-label">Duration (minutes)</label><input class="form-control" type="number" min="10" max="360" ng-model="newClass.duration"></div>
+            <div class="col-md-8"><label class="form-label">Meeting URL (HTTPS)</label><input class="form-control" type="url" ng-model="newClass.meetingUrl" placeholder="https://..."></div>
+            <div class="col-12"><label class="form-label">Notes (optional)</label><textarea class="form-control" rows="2" ng-model="newClass.notes" maxlength="1000"></textarea></div>
+            <div class="col-12"><button class="btn btn-brand" type="submit">Schedule class</button></div>
+          </form>
+          <div class="empty" ng-hide="featureData.classes.length">No upcoming classes yet.</div>
+          <article class="feature-item" ng-repeat="cl in featureData.classes track by cl.id"><div class="d-flex justify-content-between gap-2"><div><h4>{{cl.title}}</h4><p class="meta mb-1">{{cl.courseTitle}} · {{when(cl.starts_at)}} · {{cl.duration}} min</p><p class="mb-2">{{cl.notes}}</p></div><button class="btn btn-sm btn-outline-danger" ng-if="role() === 'instructor' &amp;&amp; cl.owner_id==user.id" ng-click="deleteClass(cl)">Delete</button></div><a class="btn btn-sm btn-brand" ng-if="cl.meeting_url" ng-href="{{cl.meeting_url}}" target="_blank" rel="noopener noreferrer">Join meeting<span class="visually-hidden"> (opens in a new tab)</span></a><span class="meta" ng-if="!cl.meeting_url">Instructor has not added a meeting link.</span></article>
+        </div>
+        <div class="panel p-4" ng-show="communityTab === 'discussions'">
+          <p class="text-muted small">Ask questions and reply to topics within courses you can access. Course instructors are notified about new student topics.</p>
+          <form ng-submit="postDiscussion()" class="mb-3"><label class="form-label">Course</label><select class="form-select mb-2" ng-model="newDiscussion.courseId" ng-options="c.id as c.title for c in availableCourses" required><option value="">Choose a course</option></select><input class="form-control mb-2" ng-model="newDiscussion.title" maxlength="140" placeholder="Discussion topic" required><textarea class="form-control mb-2" ng-model="newDiscussion.body" rows="3" maxlength="4000" placeholder="Ask a question or share an idea..." required></textarea><button class="btn btn-brand btn-sm">Start discussion</button></form>
+          <div class="empty" ng-hide="featureData.discussions.length">No discussions yet. Start the first topic.</div>
+          <article class="feature-item" ng-repeat="d in featureData.discussions track by d.id"><h4>{{d.title}}</h4><p class="meta">{{d.userName}} · {{when(d.created_at)}} · {{d.replies}} {{d.replies == 1 ? 'reply' : 'replies'}}</p><p>{{d.body}}</p><div ng-if="d.open"><div class="discussion-reply" ng-repeat="r in d.thread.replies"><b>{{r.userName}}</b><p>{{r.body}}</p></div><form ng-submit="replyDiscussion(d)" class="d-flex gap-2"><input class="form-control" ng-model="d.replyText" maxlength="3000" placeholder="Write a reply..." required><button class="btn btn-brand btn-sm">Reply</button></form></div><button class="btn btn-sm btn-link px-0" ng-click="toggleDiscussion(d)">{{d.open ? 'Hide replies' : 'View / reply'}}</button></article>
+        </div>
+        <div class="panel p-4" ng-show="communityTab === 'chat'">
+          <p class="text-muted small">Message your instructor and classmates. Other course participants will receive a notification when you send a message.</p><label class="form-label">Course</label><select class="form-select mb-3" ng-model="chatCourseId" ng-options="c.id as c.title for c in availableCourses" ng-change="loadChat()"><option value="">Choose a course</option></select><div class="chat-window" aria-live="polite"><div class="empty" ng-hide="chatMessages.length">No messages yet. Start the conversation.</div><div class="chat-message" ng-repeat="m in chatMessages track by $index"><b>{{m.userName}}</b><small>{{when(m.createdAt)}}</small><p>{{m.body}}</p></div></div><form ng-submit="sendChat()" class="d-flex gap-2 mt-3"><input class="form-control" ng-model="chatDraft" maxlength="1500" placeholder="Write a message..." ng-disabled="!chatCourseId" required><button class="btn btn-brand" ng-disabled="!chatCourseId">Send</button></form>
+        </div>
+        <div class="panel p-4" ng-show="communityTab === 'study'">
+          <p class="text-muted small">Get help using saved lesson notes from a course you can access. This helper searches course materials; it is not a live AI service.</p><label class="form-label">Course</label><select class="form-select mb-3" ng-model="tutorCourseId" ng-options="c.id as c.title for c in availableCourses"><option value="">Choose a course</option></select><form ng-submit="askTutor()"><label class="form-label">What are you stuck on?</label><textarea class="form-control mb-3" rows="3" ng-model="tutorQuestion" maxlength="1000" placeholder="Explain a concept or ask about a lesson..." required></textarea><button class="btn btn-brand" ng-disabled="tutorBusy || !tutorCourseId">{{tutorBusy ? 'Reviewing lesson notes…' : 'Get study help'}}</button></form><div class="tutor-answer mt-3" ng-if="tutorAnswer"><b>Study helper · {{tutorSource}}</b><p class="mb-0">{{tutorAnswer}}</p></div>
+        </div>
+      </section>
+
+      <section ng-show="page=='courses'">
+        <div class="page-head">
+          <h2>Explore courses</h2>
+          <p ng-if="role() === 'student' && courses.length">{{courses.length}} {{courses.length == 1 ? 'course' : 'courses'}} taught by our instructors. Find one and press Enrol.</p>
+          <p ng-if="role() === 'instructor' && courses.length">Browse courses on LearnHub. Use Instructor workspace to create and manage your own courses.</p>
+          <p ng-if="isAdmin() && courses.length">Review the course catalogue. Use Admin to manage platform-wide settings and accounts.</p>
+        </div>
+
+        <div class="filters">
+          <input type="text" class="form-control" placeholder="Search by course, topic or instructor" ng-model="search">
+          <select class="form-select" ng-model="category">
+            <option value="">All subjects</option>
+            <option ng-repeat="cat in categories" value="{{cat}}">{{cat}}</option>
+          </select>
+          <select class="form-select" ng-model="level">
+            <option value="">All levels</option>
+            <option>Beginner</option>
+            <option>Intermediate</option>
+          </select>
+        </div>
+
+        <div class="empty" ng-show="!courses.length">No courses have been added yet. They will appear here as soon as an instructor publishes one.</div>
+        <p class="text-muted" ng-show="courses.length && (courses | filter:courseFilter).length == 0">
+          No courses match your search. Try a different word.
+        </p>
+
+        <div class="row g-4">
+          <div class="col-md-6 col-lg-4" ng-repeat="c in courses | filter:courseFilter">
+            <article class="course-card">
+              <header ng-class="categoryClass(c)">
+                <span>{{c.category}}</span>
+                <span class="level">{{c.level}}</span>
+              </header>
+              <div class="body">
+                <h5>{{c.title}}</h5>
+                <p>{{c.description}}</p>
+                <div class="rating" ng-show="avgRating(c).count"><span class="gold">&#9733;</span> <b>{{avgRating(c).avg}}</b> <small>({{avgRating(c).count}} rating{{avgRating(c).count == 1 ? '' : 's'}})</small></div>
+                <div class="rating" ng-hide="avgRating(c).count"><small>No ratings yet</small></div>
+                <div class="instructor">
+                  <span class="avatar avatar-xs">{{initials(c.instructor.name)}}</span>
+                  <div><strong>{{c.instructor.name}}</strong><small ng-show="c.instructor.bio">{{c.instructor.bio}}</small></div>
+                </div>
+              </div>
+              <footer>
+                <span class="meta">{{c.lessons.length}} lessons</span>
+                <button class="btn btn-brand btn-sm" ng-hide="isEnrolled(c) || canTeach()" ng-click="enrol(c)">Enrol</button>
+                <button class="btn btn-brand btn-sm" ng-show="isEnrolled(c)" ng-click="study(c)">Open course</button>
+                <span class="meta" ng-show="c.ownerId == user.id && !isEnrolled(c)">Your course</span>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- STUDENT DASHBOARD: LearnHub v2.7 -->
+      <section class="student-dashboard" ng-show="page=='dashboard'">
+        <div class="dash-welcome">
+          <div class="dash-welcome-copy">
+            <div class="eyebrow">STUDENT OVERVIEW</div>
+            <h1>{{dashboardGreeting()}}, {{user.name.split(' ')[0]}}</h1>
+            <p>Your learning journey, all in one place. Pick up where you left off and keep making progress.</p>
+            <div class="dash-welcome-actions">
+              
+              <button class="btn btn-light" ng-if="!continueEnrollment()" ng-click="go('courses')">Explore courses <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="dash-stats-grid">
+          <article class="dash-stat"><span class="dash-stat-icon icon-blue"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg></span><div><strong>{{myEnrolments().length}}</strong><span>Enrolled courses</span></div><small>YOUR LEARNING</small></article>
+          <article class="dash-stat"><span class="dash-stat-icon icon-cyan"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#clipboard-check"></use></svg></span><div><strong>{{totalDone()}}</strong><span>Lessons completed</span></div><small>KEEP IT UP</small></article>
+          <article class="dash-stat"><span class="dash-stat-icon icon-violet"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#trophy"></use></svg></span><div><strong>{{finished()}}</strong><span>Courses completed</span></div><small>ACHIEVEMENTS</small></article>
+          <article class="dash-stat"><span class="dash-stat-icon icon-amber"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#list-check"></use></svg></span><div><strong>{{todoLeft()}}</strong><span>Tasks to complete</span></div><small>STAY ON TRACK</small></article>
+        </div>
+
+        <div class="dash-main-grid">
+          <div class="dash-primary-column">
+            <section class="dash-section">
+              <div class="dash-section-head"><div><div class="eyebrow">YOUR CLASSROOM</div><h2>Up next</h2><p>{{continueEnrollment().done.length ? 'Pick up right where you left off.' : 'Your first lesson is ready when you are.'}}</p></div><a href="#" ng-click="go('courses'); $event.preventDefault()">Browse courses <span aria-hidden="true">→</span></a></div>
+              <article class="dash-continue-card" ng-if="continueEnrollment()">
+                <div class="dash-course-art" ng-class="'art-' + (courseOf(continueEnrollment()).category || 'default').toLowerCase().replace(' ','-')"><span class="art-label">{{courseOf(continueEnrollment()).category || 'COURSE'}}</span><span class="art-symbol">{{courseInitial(courseOf(continueEnrollment()))}}</span></div>
+                <div class="dash-continue-content"><div class="dash-course-meta"><span>{{courseOf(continueEnrollment()).level || 'Learning path'}}</span><span>{{courseOf(continueEnrollment()).lessons.length}} lessons</span></div><h3>{{courseOf(continueEnrollment()).title}}</h3><p>{{courseOf(continueEnrollment()).description}}</p><div class="dash-progress-row"><span>Course progress</span><strong>{{progress(continueEnrollment())}}%</strong></div><div class="dash-progress-track"><span ng-style="{width: progress(continueEnrollment()) + '%'}"></span></div><div class="dash-continue-footer"><span>{{continueEnrollment().done.length}} of {{courseOf(continueEnrollment()).lessons.length}} lessons completed</span><button class="btn btn-brand btn-sm" ng-click="study(courseOf(continueEnrollment()))">{{continueEnrollment().done.length ? 'Continue learning' : 'Start course'}} <span aria-hidden="true">→</span></button></div></div>
+              </article>
+              <div class="dash-empty-card" ng-if="!continueEnrollment()"><div class="dash-empty-icon"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#book-2"></use></svg></div><h3>Your next chapter starts here</h3><p>Enrol in a course to see your lessons and learning progress here.</p><button class="btn btn-brand btn-sm" ng-click="go('courses')">Explore the catalog</button></div>
+            </section>
+
+            <section class="dash-section">
+              <div class="dash-section-head"><div><div class="eyebrow">YOUR LEARNING PATHS</div><h2>My courses</h2><p>Track your progress across all enrolled courses.</p></div><span class="dash-count">{{myEnrolments().length}} {{myEnrolments().length == 1 ? 'course' : 'courses'}}</span></div>
+              <div class="dash-course-grid" ng-if="myEnrolments().length">
+                <article class="dash-course-card" ng-repeat="e in myEnrolments() | limitTo:4">
+                  <div class="dash-course-card-top" ng-class="'art-' + ((courseOf(e).category || 'default').toLowerCase().replace(' ','-'))"><span>{{courseOf(e).category || 'COURSE'}}</span><b>{{courseInitial(courseOf(e))}}</b></div>
+                  <div class="dash-course-card-body"><h3>{{courseOf(e).title}}</h3><p>{{courseOf(e).instructor.name || 'LearnHub instructor'}}</p><div class="dash-progress-row"><span>{{e.done.length}} / {{courseOf(e).lessons.length}} lessons</span><strong>{{progress(e)}}%</strong></div><div class="dash-progress-track"><span ng-style="{width: progress(e) + '%'}"></span></div><button class="dash-text-action" ng-click="study(courseOf(e))">{{e.passed ? 'Review course' : 'Open course'}} <span aria-hidden="true">→</span></button></div>
+                </article>
+              </div>
+              <div class="dash-empty-card compact" ng-if="!myEnrolments().length"><p>You haven't enrolled in a course yet.</p><button class="btn btn-brand btn-sm" ng-click="go('courses')">Find your first course</button></div>
+            </section>
+          </div>
+
+          <aside class="dash-sidebar-column">
+            <section class="dash-side-card"><div class="dash-side-head"><div><div class="eyebrow">STAY ON TRACK</div><h2>Upcoming tasks</h2></div><span class="dash-side-icon"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#calendar-event"></use></svg></span></div><div class="dash-task-list" ng-if="todo.length"><div class="dash-task" ng-repeat="t in todo | filter:{status:'todo'} | limitTo:5"><span class="dash-task-dot" ng-class="{'is-late': isOverdue(t)}"></span><div class="dash-task-copy"><a href="#" ng-click="openAssignment(t); $event.preventDefault()">{{t.title}}</a><small>{{t.courseTitle}}</small><small ng-class="{'task-overdue': isOverdue(t)}">{{dueText(t)}}</small></div><span class="dash-task-tag" ng-class="{'tag-late': isOverdue(t)}">{{isOverdue(t) ? 'Overdue' : 'To do'}}</span></div></div><div class="dash-side-empty" ng-if="!todo.length">No assignments have been posted yet. You're all caught up.</div><div class="dash-side-foot" ng-if="todo.length">{{todoLeft()}} tasks remaining</div></section>
+
+            <section class="dash-side-card"><div class="dash-side-head"><div><div class="eyebrow">FROM YOUR INSTRUCTORS</div><h2>Announcements</h2></div><span class="dash-side-icon cyan"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#speakerphone"></use></svg></span></div><article class="dash-announcement" ng-repeat="x in feed | limitTo:3"><span class="dash-ann-dot"></span><div><h3>{{x.title}}</h3><small>{{x.author}} · {{ago(x.createdAt)}}</small><p>{{x.body}}</p></div></article><div class="dash-side-empty" ng-if="!feed.length">There are no new announcements right now.</div></section>
+
+
+
+            <section class="dash-side-card"><div class="dash-side-head"><div><div class="eyebrow">RECENT UPDATES</div><h2>Recent activity</h2></div><span class="dash-side-icon violet" aria-hidden="true"><svg class="ui-icon"><use href="/vendor/tabler-icons.svg#bell"></use></svg></span></div><div class="dash-activity-list" ng-if="notif.items.length"><button type="button" class="dash-activity-item" ng-repeat="n in notif.items | limitTo:4" ng-click="openNotif(n)"><span class="dash-activity-mark" ng-class="{'unread': !n.readAt}">•</span><span><b>{{n.text}}</b><small>{{ago(n.createdAt)}}</small></span></button></div><div class="dash-side-empty" ng-if="!notif.items.length">Your latest course and account updates will appear here.</div></section>
+
+
+          </aside>
+        </div>
+      </section>
+
+      <!-- COURSE PLAYER -->
+      <section ng-if="page=='learn' && cur">
+        <a href="#" class="back" ng-click="go('dashboard'); $event.preventDefault()">&larr; Back to dashboard</a>
+        <h2 class="mt-2">{{curCourse().title}}</h2>
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="bar flex-grow-1 my-0"><div ng-style="{width: progress(curEnrol()) + '%'}"></div></div>
+          <span class="pct">{{progress(curEnrol())}}%</span>
+          <button class="btn btn-sm btn-warning" ng-show="progress(curEnrol()) == 100 && !curEnrol().passed && canTry(curEnrol())" ng-click="startQuiz(curEnrol())">Take quiz</button>
+          <button class="btn btn-sm btn-outline-success" ng-show="curEnrol().passed" ng-click="viewCert(curEnrol())">Certificate</button>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Course sections">
+          <button type="button" role="tab" ng-repeat="t in hubTabs" ng-class="{active: hub.tab == t.id}" aria-selected="{{hub.tab == t.id ? 'true' : 'false'}}" ng-click="hubTab(t.id)">{{t.label}}<span class="tab-count" ng-show="hubCount(t.id)">{{hubCount(t.id)}}</span></button>
+        </div>
+        <div class="learn-grid" ng-show="hub.tab == 'lessons'">
+          <aside class="lesson-list">
+            <button ng-repeat="l in curCourse().lessons track by $index" ng-class="{active: cur.index == $index, done: isDone($index)}" ng-click="pick($index)">
+              <span class="tick">{{isDone($index) ? '\u2713' : $index + 1}}</span>{{l.title}}
+            </button>
+          </aside>
+          <article class="lesson">
+            <div class="text-muted small">Lesson {{cur.index + 1}} of {{curCourse().lessons.length}}</div>
+            <h3>{{curLesson().title}}</h3>
+            <p>{{curLesson().text}}</p>
+            <pre class="code" ng-show="curLesson().code">{{curLesson().code}}</pre>
+            <!-- v2.2: files and links the instructor added to this lesson -->
+            <div class="lesson-files" ng-if="lessonFiles().length">
+              <h4 class="lesson-files-title">Files and links for this lesson</h4>
+              <div class="lf-row" ng-repeat="x in lessonFiles()">
+                <span class="att-kind" aria-hidden="true">{{kindOf(x)}}</span>
+                <div class="lf-main">
+                  <b>{{x.title}}</b>
+                  <div class="meta">{{x.file ? x.file.name + ' \u00b7 ' + fileSize(x.file.size) : hostOf(x.url)}}</div>
+                  <div class="small" ng-show="x.note">{{x.note}}</div>
+                </div>
+                <div class="item-actions">
+                  <a class="btn btn-brand btn-sm" ng-if="x.file" ng-href="{{fileUrl(x.file)}}" target="_blank" rel="noopener">Open</a>
+                  <a class="btn btn-outline-secondary btn-sm" ng-if="x.file" ng-href="{{fileUrl(x.file, true)}}">Download</a>
+                  <a class="btn btn-brand btn-sm" ng-if="x.url" ng-href="{{x.url}}" target="_blank" rel="noopener noreferrer">Open link</a>
+                </div>
+              </div>
+            </div>
+            <div class="lesson-actions">
+              <button class="btn btn-outline-secondary" ng-disabled="cur.index == 0" ng-click="pick(cur.index - 1)">Previous</button>
+              <button class="btn btn-brand" ng-click="complete()">{{isDone(cur.index) ? (isLast() ? 'Finish course' : 'Next lesson') : (isLast() ? 'Mark complete' : 'Mark complete and continue')}}</button>
+            </div>
+          </article>
+        </div>
+
+        <!-- v2.1: the other tabs of the course page -->
+        <div class="text-danger mb-2" ng-show="hub.tab != 'lessons' && hub.error">{{hub.error}}</div>
+        <div ng-if="hub.tab == 'materials'" class="tab-panel">
+          <div class="empty" ng-show="hub.data && !hub.data.materials.length">Your instructor has not added any materials yet.</div>
+          <div class="item-card" ng-repeat="x in hub.data.materials">
+            <div class="item-main">
+              <span class="lesson-tag" ng-if="lessonLabel(x, hub.data)">{{lessonLabel(x, hub.data)}}</span>
+              <h3 class="item-title">{{x.title}}</h3>
+              <p class="mb-1" ng-show="x.note">{{x.note}}</p>
+              <div class="meta">Added {{when(x.createdAt)}}<span ng-show="x.file"> &middot; {{x.file.name}} ({{fileSize(x.file.size)}})</span><span ng-show="x.url"> &middot; link</span></div>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-brand btn-sm" ng-if="x.file" ng-href="{{fileUrl(x.file)}}" target="_blank" rel="noopener">Open</a>
+              <a class="btn btn-outline-secondary btn-sm" ng-if="x.file" ng-href="{{fileUrl(x.file, true)}}">Download</a>
+              <a class="btn btn-brand btn-sm" ng-if="x.url" ng-href="{{x.url}}" target="_blank" rel="noopener noreferrer">Open link</a>
+            </div>
+          </div>
+        </div>
+
+        <div ng-if="hub.tab == 'assignments'" class="tab-panel">
+          <div class="empty" ng-show="hub.data && !hub.data.assignments.length">There are no assignments in this course yet.</div>
+          <div class="item-card block" ng-repeat="a in hub.data.assignments">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+              <h3 class="item-title mb-1">{{a.title}}</h3>
+              <span class="status" ng-class="statusClass(a.mine, a)">{{statusText(a.mine, a)}}</span>
+            </div>
+            <div class="meta mb-2"><span ng-class="{'text-danger': isOverdue(a) && !(a.mine && a.mine.submittedAt)}">{{dueText(a)}}</span> &middot; {{a.points}} points</div>
+            <p class="pre-line">{{a.instructions}}</p>
+            <p ng-show="a.file">Attachment: <a ng-href="{{fileUrl(a.file, true)}}">{{a.file.name}}</a> <span class="meta">({{fileSize(a.file.size)}})</span></p>
+            <div class="graded-box" ng-if="a.mine && a.mine.grade !== null">
+              <b>Grade: {{pts(a.mine.grade)}} / {{a.points}}</b>
+              <p class="mb-0 mt-1 pre-line" ng-show="a.mine.feedback"><span class="meta">Feedback:</span> {{a.mine.feedback}}</p>
+            </div>
+            <div class="meta mb-2" ng-if="a.mine && a.mine.submittedAt">
+              You handed this in {{when(a.mine.submittedAt)}}<span ng-show="a.mine.late"> (after the due date)</span><span ng-show="a.mine.file"> &middot; <a ng-href="{{fileUrl(a.mine.file, true)}}">{{a.mine.file.name}}</a></span>
+            </div>
+            <div class="text-success small mb-2" ng-show="hub.forms[a.id].ok">{{hub.forms[a.id].ok}}</div>
+            <div class="mine-text pre-line mb-2" ng-if="a.mine && a.mine.submittedAt && a.mine.text && !hub.forms[a.id].edit">{{a.mine.text}}</div>
+            <button type="button" class="btn btn-plain btn-sm" ng-if="a.mine && a.mine.submittedAt && a.mine.grade === null && !hub.forms[a.id].edit" ng-click="hub.forms[a.id].edit = true; hub.forms[a.id].ok = ''">Change my hand-in</button>
+            <button type="button" class="btn btn-brand btn-sm" ng-if="!(a.mine && a.mine.submittedAt) && !hub.forms[a.id].edit" ng-click="hub.forms[a.id].edit = true; hub.forms[a.id].ok = ''">Hand in your work</button>
+            <form class="hand-in" ng-if="(!a.mine || a.mine.grade === null) && hub.forms[a.id].edit" ng-submit="handIn(a)">
+              <label class="form-label" for="ans{{a.id}}">Your answer <small class="text-muted fw-normal">(optional if you attach a file)</small></label>
+              <textarea class="form-control mb-2" id="ans{{a.id}}" rows="4" maxlength="20000" ng-model="hub.forms[a.id].text"></textarea>
+              <label class="form-label" for="file{{a.id}}">{{a.mine && a.mine.file ? 'Replace your file' : 'Attach a file'}} <small class="text-muted fw-normal">(optional, up to {{maxMb()}} MB)</small></label>
+              <input type="file" class="form-control mb-2" id="file{{a.id}}" file-select="hub.forms[a.id].file">
+              <div class="form-check mb-2" ng-show="a.mine && a.mine.file && !hub.forms[a.id].file">
+                <input class="form-check-input" type="checkbox" id="rm{{a.id}}" ng-model="hub.forms[a.id].removeFile">
+                <label class="form-check-label" for="rm{{a.id}}">Remove the file I handed in ({{a.mine.file.name}})</label>
+              </div>
+              <div class="text-danger small mb-2" ng-show="hub.forms[a.id].error" role="alert">{{hub.forms[a.id].error}}</div>
+              <button class="btn btn-brand btn-sm" type="submit" ng-disabled="hub.forms[a.id].busy">{{a.mine && a.mine.submittedAt ? 'Hand in again' : 'Hand in'}}</button>
+              <button class="btn btn-plain btn-sm ms-1" type="button" ng-click="hub.forms[a.id].edit = false">Cancel</button>
+              <span class="meta ms-2" ng-show="hub.forms[a.id].busy">Sending{{hub.forms[a.id].prog.pct ? ' ' + hub.forms[a.id].prog.pct + '%' : ''}}&hellip;</span>
+              <p class="meta small mt-2 mb-0" ng-show="a.mine && a.mine.submittedAt">You can hand in again until your work is graded. The newest version replaces the old one.</p>
+            </form>
+          </div>
+        </div>
+
+        <div ng-if="hub.tab == 'announcements'" class="tab-panel">
+          <div class="empty" ng-show="hub.data && !hub.data.announcements.length">There are no announcements in this course yet.</div>
+          <div class="ann card-like" ng-repeat="x in hub.data.announcements">
+            <h3 class="ann-title">{{x.title}}</h3>
+            <div class="meta mb-1">{{x.author}} &middot; {{when(x.createdAt)}}</div>
+            <p class="pre-line mb-0">{{x.body}}</p>
+          </div>
+        </div>
+
+        <div ng-if="hub.tab == 'grades'" class="tab-panel">
+          <div class="table-card"><div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Feedback</th></tr></thead>
+              <tbody>
+                <tr><td>Course quiz</td><td>{{quizResult()}}</td><td class="meta">-</td></tr>
+                <tr ng-repeat="a in hub.data.assignments">
+                  <td>{{a.title}}<div class="meta">{{a.points}} points</div></td>
+                  <td><b ng-if="a.mine && a.mine.grade !== null">{{pts(a.mine.grade)}} / {{a.points}}</b><span ng-if="!(a.mine && a.mine.grade !== null)" class="status" ng-class="statusClass(a.mine, a)">{{statusText(a.mine, a)}}</span></td>
+                  <td class="pre-line">{{a.mine.feedback || '-'}}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <p class="meta mt-2" ng-show="gradeAvg()">Average over your graded assignments: <b>{{gradeAvg()}}</b></p>
+        </div>
+      </section>
+
+      <!-- CERTIFICATE -->
+      <section ng-if="page=='certificate' && certEnrol">
+        <div class="d-flex justify-content-between flex-wrap gap-2 no-print">
+          <a href="#" class="back" ng-click="go('dashboard'); $event.preventDefault()">&larr; Back to dashboard</a>
+          <button class="btn btn-brand btn-sm" ng-click="printCert()">Download / Print certificate</button>
+        </div>
+        <div class="certificate">
+          <div class="certificate-brand"><img class="certificate-brand-logo" src="brand-logo.png" alt="LearnHub LMS"></div>
+          <h2 class="cert-title">Certificate of Completion</h2>
+          <p class="cert-small">This certifies that</p>
+          <div class="cert-name">{{user.name}}</div>
+          <p class="cert-small">has successfully completed the course</p>
+          <div class="cert-course">{{courseOf(certEnrol).title}}</div>
+          <p class="cert-small">{{courseOf(certEnrol).category}} &middot; {{courseOf(certEnrol).level}} &middot; {{courseOf(certEnrol).lessons.length}} lessons</p>
+          <div class="cert-foot">
+            <div><span>Date completed</span><strong>{{certDate(certEnrol)}}</strong></div>
+            <div><span>Instructor</span><strong>{{courseOf(certEnrol).instructor.name}}</strong></div>
+            <div><span>Certificate ID</span><strong>{{certId(certEnrol)}}</strong></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUIZ -->
+      <section ng-if="page=='quiz' && quiz">
+        <a href="#" class="back" ng-click="go('dashboard'); $event.preventDefault()">&larr; Back to dashboard</a>
+        <h2 class="mt-2">{{courseOf(quiz.e).title}} quiz</h2>
+        <p class="text-muted">Answer all {{quizQuestions().length}} questions {{quiz.total ? 'within ' + mmss(quiz.total) : 'with no time limit'}}. You need {{passMark()}} correct to pass and earn your certificate.</p>
+        <div class="timer" role="timer" ng-class="{low: quiz.left <= 30}" ng-hide="quiz.submitted || !quiz.total">
+          <span>Time left</span><b>{{mmss(quiz.left)}}</b>
+        </div>
+
+        <div class="q" ng-repeat="(qi, q) in quizQuestions()" ng-class="{right: quiz.correct && quiz.answers[qi] === quiz.correct[qi], wrong: quiz.correct && quiz.answers[qi] !== quiz.correct[qi]}">
+          <h6>{{qi + 1}}. {{q.q}}</h6>
+          <div class="form-check" ng-repeat="(oi, o) in q.options">
+            <input class="form-check-input" type="radio" id="q{{qi}}o{{oi}}" name="q{{qi}}" ng-model="quiz.answers[qi]" ng-value="oi" ng-disabled="quiz.submitted">
+            <label class="form-check-label" for="q{{qi}}o{{oi}}">{{o}}</label>
+          </div>
+          <small class="hint" ng-show="quiz.correct && quiz.answers[qi] !== quiz.correct[qi]">Correct answer: {{q.options[quiz.correct[qi]]}}</small>
+          <small class="hint text-success fw-semibold" ng-show="quiz.correct && quiz.answers[qi] === quiz.correct[qi]">&#10003; Correct</small>
+        </div>
+
+        <button class="btn btn-brand" ng-hide="quiz.submitted" ng-disabled="answeredCount() < quizQuestions().length" ng-click="submitQuiz()">Submit answers</button>
+        <span class="meta ms-2" ng-hide="quiz.submitted" aria-live="polite">{{answeredCount()}} of {{quizQuestions().length}} answered</span>
+
+        <div class="result" ng-class="quiz.passed ? 'pass' : 'fail'" ng-show="quiz.submitted">
+          <h5>{{quiz.passed ? 'You passed!' : 'Not passed yet'}}</h5>
+          <p><span ng-show="quiz.timeUp">Time is up, so your answers were submitted automatically. </span>You scored {{quiz.score}} out of {{quizQuestions().length}}.
+            {{quiz.passed ? 'Your certificate is ready.' : 'You need ' + passMark() + ' correct. Answers are shown once you pass, so review the lessons and try again.'}}</p>
+          <div ng-show="quiz.passed" class="mb-3">
+            <span class="rate-label">Rate this course</span>
+            <button class="star" ng-repeat="n in stars" ng-class="{on: quiz.e.rating >= n}" ng-click="rate(quiz.e, n)" aria-label="{{n}} stars">&#9733;</button>
+          </div>
+          <p class="fw-semibold" ng-show="quiz.submitted && !quiz.passed && !canTry(quiz.e)">No attempts left. Ask your instructor to reset your attempts.</p>
+          <button class="btn btn-brand" ng-show="quiz.passed" ng-click="viewCert(quiz.e)">View certificate</button>
+          <button class="btn btn-brand" ng-hide="quiz.passed || !canTry(quiz.e)" ng-click="retryQuiz()">Try again</button>
+          <button class="btn btn-outline-secondary" ng-hide="quiz.passed" ng-click="study(courseOf(quiz.e))">Review lessons</button>
+        </div>
+      </section>
+
+      <!-- EDIT PROFILE -->
+      <section ng-if="page=='profile' && prof">
+        <a href="#" class="back" ng-click="go('dashboard'); $event.preventDefault()">&larr; Back to dashboard</a>
+        <div class="profile-form">
+          <h2>Edit profile</h2>
+          <div class="d-flex align-items-center gap-3 my-3">
+            <div class="avatar avatar-lg"><img ng-show="user.photo" ng-src="{{user.photo}}" alt="Profile picture"><span ng-hide="user.photo">{{initial()}}</span></div>
+            <div>
+              <label class="btn btn-outline-secondary btn-sm mb-0">{{user.photo ? 'Change photo' : 'Add photo'}}
+                <input type="file" accept="image/*" photo-input hidden>
+              </label>
+              <button type="button" class="btn btn-link btn-sm text-danger" ng-show="user.photo" ng-click="removePhoto()">Remove</button>
+            </div>
+          </div>
+          <div class="alert alert-danger py-2 small" ng-show="profError">{{profError}}</div>
+          <form ng-submit="saveProfile()">
+            <div class="mb-3"><label class="form-label">Full name</label>
+              <input type="text" class="form-control" ng-model="prof.name" required></div>
+            <div class="mb-3"><label class="form-label">Email</label>
+              <input type="email" class="form-control" ng-model="prof.email" required></div>
+            <h6 class="mt-4">Change password <small class="text-muted fw-normal">(optional)</small></h6>
+            <div class="mb-3"><label class="form-label">Current password</label>
+              <div class="input-group" pw-field><input type="password" class="form-control" ng-model="prof.current" autocomplete="current-password"><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div></div>
+            <div class="mb-3"><label class="form-label">New password</label>
+              <div class="input-group" pw-field><input type="password" class="form-control" ng-model="prof.newPw" autocomplete="new-password"><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div>
+              <div class="form-text">At least 8 characters.</div></div>
+            <div class="mb-3"><label class="form-label">Confirm new password</label>
+              <div class="input-group" pw-field><input type="password" class="form-control" ng-model="prof.confirm" autocomplete="new-password"><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div>
+              <div class="text-danger small mt-1" ng-show="prof.confirm && prof.newPw !== prof.confirm">The passwords do not match.</div></div>
+            <button class="btn btn-brand" type="submit">Save changes</button>
+            <button class="btn btn-outline-secondary" type="button" ng-click="go('dashboard')">Cancel</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- INSTRUCTOR DASHBOARD: rebuilt with the LMS v2.2 navy-and-amber design language -->
+      <section class="instructor-dashboard instructor-v22" ng-if="page=='teach' && canTeach()">
+        <header class="instructor-page-head">
+          <div>
+            <div class="eyebrow">INSTRUCTOR WORKSPACE</div>
+            <h1>Teach on LearnHub</h1>
+            <p>Create courses and see who is learning from them.</p>
+          </div>
+          <button class="btn btn-brand instructor-new-course" ng-click="newCourse()"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#plus"></use></svg> New course</button>
+        </header>
+
+        <div class="instructor-stat-grid">
+          <article class="instructor-stat"><div><strong>{{myCourses().length}}</strong><span>My courses</span></div></article>
+          <article class="instructor-stat"><div><strong>{{myStudents()}}</strong><span>Enrolments</span></div></article>
+          <article class="instructor-stat"><div><strong>{{myFinished()}}</strong><span>Finished</span></div></article>
+        </div>
+
+        <section class="instructor-panel instructor-announcements-panel" ng-show="feed.length">
+          <div class="instructor-section-head"><div><div class="eyebrow">LEARNHUB UPDATES</div><h2>Announcements</h2><p>Recent updates shared with your learning community.</p></div></div>
+          <article class="instructor-announcement" ng-repeat="x in feed | limitTo:3"><span class="instructor-announcement-mark" aria-hidden="true"><svg class="ui-icon"><use href="/vendor/tabler-icons.svg#speakerphone"></use></svg></span><div><h3>{{x.title}}</h3><small>{{audienceText(x)}} · {{x.author}} · {{ago(x.createdAt)}}</small><p class="pre-line">{{x.body}}</p></div></article>
+        </section>
+
+        <section class="instructor-panel instructor-course-panel" id="instructor-courses" tabindex="-1">
+          <div class="instructor-section-head"><div><div class="eyebrow">YOUR TEACHING SPACE</div><h2>My courses</h2><p>Edit your lessons, check enrolments, or open course tools.</p></div></div>
+          <div class="instructor-empty" ng-if="!myCourses().length"><div class="instructor-empty-icon"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#books"></use></svg></div><h3>Your teaching journey starts here</h3><p>You have not created a course yet. Start one to add lessons and invite learners.</p><button class="btn btn-brand" ng-click="newCourse()">Create your first course</button></div>
+          <div class="instructor-course-grid" ng-if="myCourses().length">
+            <article class="instructor-course-card" ng-repeat="c in myCourses() track by c.id">
+              <div class="instructor-course-cover" ng-class="'art-' + (c.category || 'default').toLowerCase().replace(' ','-')"><span>{{courseInitial(c)}}</span><small>{{c.level}}</small></div>
+              <div class="instructor-course-card-body">
+                <span class="instructor-course-category">{{c.category || 'GENERAL'}}</span>
+                <h3>{{c.title}}</h3>
+                <p class="instructor-course-details">{{c.lessons.length}} {{c.lessons.length == 1 ? 'lesson' : 'lessons'}} <span aria-hidden="true">·</span> {{c.questions.length}} quiz {{c.questions.length == 1 ? 'question' : 'questions'}}</p>
+                <div class="instructor-course-metrics"><span><b>{{studentCount(c)}}</b> enrolled</span><span><b>{{finishedCount(c)}}</b> finished</span><span ng-show="avgRating(c).count"><b class="rating-star"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#star"></use></svg></b> {{avgRating(c).avg}} ({{avgRating(c).count}})</span></div>
+                <div class="instructor-course-actions"><button class="btn btn-brand btn-sm" ng-click="editCourse(c)">Edit</button><button class="btn btn-outline-secondary btn-sm" ng-click="openTools(c)">Course tools</button><button class="instructor-more-action" ng-click="openRoster[c.id] = !openRoster[c.id]" aria-label="Toggle student roster" title="Students"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#users"></use></svg> Students ({{studentCount(c)}})</button><button class="instructor-delete-action" ng-click="deleteCourse(c)" aria-label="Delete course" title="Delete course">Delete</button></div>
+                <div class="instructor-roster" ng-show="openRoster[c.id]"><p class="meta mb-2" ng-hide="studentCount(c)">No one has enrolled yet.</p><div class="table-responsive" ng-show="studentCount(c)"><table class="table table-sm align-middle mb-0"><thead><tr><th>Student</th><th>Progress</th><th>Quiz</th></tr></thead><tbody><tr ng-repeat="e in enrolmentsOf(c)"><td>{{studentOf(e).name}}<div class="meta">{{studentOf(e).email}}</div></td><td>{{progress(e)}}%</td><td><span class="text-success fw-semibold" ng-show="e.passed">Passed {{e.score}}/{{e.total || c.questions.length}}</span><span class="meta" ng-hide="e.passed">Not passed yet<span ng-show="e.attempts"> ({{e.attempts}} attempts)</span></span><button class="btn btn-link btn-sm p-0 ms-1" ng-show="!e.passed && e.attempts" ng-click="resetAttempts(c, e)">Reset</button></td></tr></tbody></table></div></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <aside class="instructor-file-guide" aria-label="Course file guidance">
+          <span class="instructor-file-guide-icon" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#upload"></use></svg></span>
+          <div><strong>Where to add course files</strong><p><b>Lesson files and links:</b> add them inside each lesson while creating or editing a course. <b>Course-wide materials:</b> after saving, open that course’s <i>Course tools → Materials</i>.</p></div>
+        </aside>
+      </section>
+
+      <!-- COURSE TOOLS (v2.1): materials, assignments and grading, gradebook, announcements for one course -->
+      <section ng-if="page=='manage' && mg">
+        <a href="#" class="back" ng-click="go(isAdmin() ? 'admin' : 'teach'); $event.preventDefault()">&larr; Back to {{isAdmin() ? 'the admin panel' : 'my courses'}}</a>
+        <div class="page-head mt-2">
+          <h2>{{mg.title}}</h2>
+          <p>Course tools<span ng-show="mg.data"> &middot; {{mg.data.enrolled}} student{{mg.data.enrolled == 1 ? '' : 's'}} enrolled</span><span ng-show="mg.data && !mg.data.manage"> &middot; view only: only the course manager can make changes</span></p>
+        </div>
+        <div class="text-danger mb-2" ng-show="mg.error">{{mg.error}}</div>
+        <div class="tabs" role="tablist" aria-label="Course tools">
+          <button type="button" role="tab" ng-repeat="t in mgTabs" ng-class="{active: mg.tab == t.id}" aria-selected="{{mg.tab == t.id ? 'true' : 'false'}}" ng-click="mgTab(t.id)">{{t.label}}</button>
+        </div>
+
+        <!-- materials -->
+        <div ng-if="mg.tab == 'materials'" class="tab-panel">
+          <form class="panel-card mb-3" ng-if="mg.data.manage" ng-submit="addMaterial()" novalidate>
+            <h3 class="panel-title">Add learning material</h3>
+            <div class="row g-3">
+              <div class="col-md-6"><label class="form-label" for="mTitle">Title</label><input id="mTitle" class="form-control" maxlength="150" ng-model="mg.mat.title" placeholder="e.g. Week 1 slides"></div>
+              <div class="col-md-6">
+                <span class="form-label d-block" id="mKindLabel">Type</span>
+                <div class="btn-group" role="radiogroup" aria-labelledby="mKindLabel">
+                  <input type="radio" class="btn-check" name="mKind" id="mKindFile" value="file" ng-model="mg.mat.kind"><label class="btn btn-outline-secondary" for="mKindFile">File</label>
+                  <input type="radio" class="btn-check" name="mKind" id="mKindLink" value="link" ng-model="mg.mat.kind"><label class="btn btn-outline-secondary" for="mKindLink">Link (video, website)</label>
+                </div>
+              </div>
+              <div class="col-12" ng-if="mg.mat.kind == 'file'">
+                <label class="form-label" for="mFile">File <small class="text-muted fw-normal">(PDF, Word, PowerPoint, images, video&hellip; up to {{maxMb()}} MB)</small></label>
+                <input type="file" id="mFile" class="form-control" file-select="mg.mat.file">
+              </div>
+              <div class="col-12" ng-if="mg.mat.kind == 'link'">
+                <label class="form-label" for="mUrl">Link</label>
+                <input type="text" inputmode="url" id="mUrl" class="form-control" maxlength="1000" ng-model="mg.mat.url" placeholder="https://">
+              </div>
+              <div class="col-md-6"><label class="form-label" for="mWhere">Where students see it</label>
+                <select id="mWhere" class="form-select" ng-model="mg.mat.lessonKey" ng-options="o.key as o.label for o in mg.lessonChoices"><option value="">Materials tab only (whole course)</option></select></div>
+              <div class="col-12"><label class="form-label" for="mNote">Note for students <small class="text-muted fw-normal">(optional)</small></label><input id="mNote" class="form-control" maxlength="500" ng-model="mg.mat.note"></div>
+            </div>
+            <div class="text-danger small mt-2" ng-show="mg.mat.error" role="alert">{{mg.mat.error}}</div>
+            <button class="btn btn-brand mt-3" type="submit" ng-disabled="mg.mat.busy">Add material</button>
+            <span class="meta ms-2" ng-show="mg.mat.busy">Uploading{{mg.mat.prog.pct ? ' ' + mg.mat.prog.pct + '%' : ''}}&hellip;</span>
+          </form>
+          <div class="empty" ng-show="mg.data && !mg.data.materials.length">No materials yet.</div>
+          <div class="item-card" ng-repeat="x in mg.data.materials">
+            <div class="item-main">
+              <span class="lesson-tag" ng-if="lessonLabel(x, mg.data)">{{lessonLabel(x, mg.data)}}</span>
+              <h3 class="item-title">{{x.title}}</h3>
+              <p class="mb-1" ng-show="x.note">{{x.note}}</p>
+              <div class="meta">Added {{when(x.createdAt)}}<span ng-show="x.file"> &middot; {{x.file.name}} ({{fileSize(x.file.size)}})</span><span ng-show="x.url"> &middot; {{x.url}}</span></div>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-outline-secondary btn-sm" ng-if="x.file" ng-href="{{fileUrl(x.file)}}" target="_blank" rel="noopener">Open</a>
+              <a class="btn btn-outline-secondary btn-sm" ng-if="x.url" ng-href="{{x.url}}" target="_blank" rel="noopener noreferrer">Open link</a>
+              <button class="btn btn-outline-danger btn-sm" ng-if="canModerate()" ng-click="deleteMaterial(x)">Delete</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- assignments, hand-ins and grading -->
+        <div ng-if="mg.tab == 'assignments'" class="tab-panel">
+          <button class="btn btn-brand mb-3" ng-if="mg.data.manage && !mg.asg" ng-click="newAssignment()">+ New assignment</button>
+          <form class="panel-card mb-3" ng-if="mg.asg" ng-submit="saveAssignment()" novalidate>
+            <h3 class="panel-title">{{mg.asg.id ? 'Edit assignment' : 'New assignment'}}</h3>
+            <div class="mb-3"><label class="form-label" for="aTitle">Title</label><input id="aTitle" class="form-control" maxlength="150" ng-model="mg.asg.title"></div>
+            <div class="mb-3"><label class="form-label" for="aInstr">Instructions</label><textarea id="aInstr" class="form-control" rows="5" maxlength="5000" ng-model="mg.asg.instructions"></textarea></div>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6"><label class="form-label" for="aDue">Due date <small class="text-muted fw-normal">(optional)</small></label><input id="aDue" type="datetime-local" class="form-control" ng-model="mg.asg.due"></div>
+              <div class="col-sm-6"><label class="form-label" for="aPts">Points</label><input id="aPts" type="number" min="1" max="1000" step="1" class="form-control" ng-model="mg.asg.points"></div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label" for="aFile">Attachment <small class="text-muted fw-normal">(optional, e.g. a worksheet; up to {{maxMb()}} MB)</small></label>
+              <div class="meta mb-1" ng-show="mg.asg.current && !mg.asg.removeFile">Current file: {{mg.asg.current.name}} <button type="button" class="btn btn-link btn-sm p-0 text-danger" ng-click="mg.asg.removeFile = true">Remove</button></div>
+              <input id="aFile" type="file" class="form-control" file-select="mg.asg.file">
+            </div>
+            <p class="meta small">Late work is still accepted and marked as late. Students can hand in again until you grade their work.</p>
+            <div class="text-danger small mb-2" ng-show="mg.asg.error" role="alert">{{mg.asg.error}}</div>
+            <button class="btn btn-brand" type="submit" ng-disabled="mg.asg.busy">{{mg.asg.id ? 'Save assignment' : 'Create assignment'}}</button>
+            <button class="btn btn-outline-secondary ms-1" type="button" ng-click="mg.asg = null">Cancel</button>
+            <span class="meta ms-2" ng-show="mg.asg.busy">Saving&hellip;</span>
+          </form>
+          <div class="empty" ng-show="mg.data && !mg.data.assignments.length && !mg.asg">No assignments yet.</div>
+          <div class="item-card block" ng-repeat="a in mg.data.assignments">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+              <h3 class="item-title mb-1">{{a.title}}</h3>
+              <span class="meta">{{a.submitted}} of {{mg.data.enrolled}} handed in &middot; {{a.graded}} graded</span>
+            </div>
+            <div class="meta mb-2">{{dueText(a)}} &middot; {{a.points}} points<span ng-show="a.file"> &middot; <a ng-href="{{fileUrl(a.file, true)}}">{{a.file.name}}</a></span></div>
+            <p class="pre-line">{{a.instructions}}</p>
+            <div class="d-flex gap-2 flex-wrap">
+              <button class="btn btn-brand btn-sm" ng-click="toggleSubs(a)" aria-expanded="{{mg.open[a.id] ? 'true' : 'false'}}">{{mg.open[a.id] ? 'Hide hand-ins' : 'Hand-ins and grading'}}</button>
+              <button class="btn btn-outline-secondary btn-sm" ng-if="mg.data.manage" ng-click="editAssignment(a)">Edit</button>
+              <button class="btn btn-outline-danger btn-sm" ng-if="mg.data.manage" ng-click="deleteAssignment(a)">Delete</button>
+            </div>
+            <div ng-if="mg.open[a.id]" class="subs mt-3">
+              <p class="meta mb-0" ng-show="mg.subs[a.id] && !mg.subs[a.id].length">No students are enrolled yet.</p>
+              <div class="sub-row" ng-repeat="row in mg.subs[a.id]">
+                <div class="sub-who">
+                  <b>{{row.name}}</b><div class="meta">{{row.email}}</div>
+                  <span class="status mt-1" ng-class="statusClass(row.submission, a)">{{statusText(row.submission, a)}}</span>
+                </div>
+                <div class="sub-work">
+                  <div class="meta" ng-show="row.submission.submittedAt">Handed in {{when(row.submission.submittedAt)}}<span ng-show="row.submission.late" class="text-danger"> (late)</span></div>
+                  <p class="pre-line mb-1" ng-show="row.submission.text">{{row.submission.text}}</p>
+                  <div ng-show="row.submission.file"><a ng-href="{{fileUrl(row.submission.file, true)}}">{{row.submission.file.name}}</a> <span class="meta">({{fileSize(row.submission.file.size || 0)}})</span></div>
+                  <p class="meta mb-0" ng-hide="row.submission.submittedAt">Nothing handed in yet.</p>
+                </div>
+                <form class="sub-grade" ng-if="mg.data.manage" ng-submit="saveGrade(a, row)" novalidate>
+                  <label class="form-label small mb-1" for="g{{a.id}}-{{row.studentId}}">Grade (out of {{a.points}})</label>
+                  <input id="g{{a.id}}-{{row.studentId}}" type="number" min="0" max="{{a.points}}" step="0.1" class="form-control form-control-sm" ng-model="mg.grade[a.id + ':' + row.studentId].grade">
+                  <label class="form-label small mt-2 mb-1" for="f{{a.id}}-{{row.studentId}}">Feedback <span class="fw-normal">(optional)</span></label>
+                  <textarea id="f{{a.id}}-{{row.studentId}}" class="form-control form-control-sm" rows="2" maxlength="2000" ng-model="mg.grade[a.id + ':' + row.studentId].feedback"></textarea>
+                  <div class="text-danger small mt-1" ng-show="mg.grade[a.id + ':' + row.studentId].error" role="alert">{{mg.grade[a.id + ':' + row.studentId].error}}</div>
+                  <div class="mt-2">
+                    <button class="btn btn-brand btn-sm" type="submit">Save grade</button>
+                    <button class="btn btn-link btn-sm" type="button" ng-show="row.submission && row.submission.grade !== null" ng-click="clearGrade(a, row)">Clear grade</button>
+                    <span class="text-success small" ng-show="mg.grade[a.id + ':' + row.studentId].saved">Saved</span>
+                  </div>
+                </form>
+                <div class="sub-grade" ng-if="!mg.data.manage">
+                  <b ng-show="row.submission && row.submission.grade !== null">{{pts(row.submission.grade)}} / {{a.points}}</b>
+                  <p class="pre-line meta mb-0" ng-show="row.submission.feedback">{{row.submission.feedback}}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- gradebook -->
+        <div ng-if="mg.tab == 'gradebook'" class="tab-panel">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <p class="meta mb-0">Lesson progress, quiz result and assignment grades for every enrolled student.</p>
+            <button class="btn btn-plain btn-sm" ng-click="downloadCsv()" ng-disabled="!mg.gb || !mg.gb.rows.length">Download CSV</button>
+          </div>
+          <div class="empty" ng-show="mg.gb && !mg.gb.rows.length">No students are enrolled yet.</div>
+          <p class="meta scroll-hint" ng-show="mg.gb.rows.length">Swipe sideways to see every column.</p>
+          <div class="table-card" ng-show="mg.gb.rows.length"><div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 gradebook">
+              <thead><tr>
+                <th scope="col">Student</th><th scope="col">Lessons</th><th scope="col">Quiz</th>
+                <th scope="col" ng-repeat="a in mg.gb.assignments">{{a.title}}<div class="meta fw-normal">out of {{a.points}}</div></th>
+                <th scope="col">Average</th>
+              </tr></thead>
+              <tbody>
+                <tr ng-repeat="r in mg.gb.rows">
+                  <td>{{r.name}}<div class="meta">{{r.email}}</div></td>
+                  <td>{{r.lessonsDone}} / {{mg.gb.lessonCount}}</td>
+                  <td>{{quizText(r.quiz, mg.gb.questionCount)}}</td>
+                  <td ng-repeat="cell in r.cells">{{cellText(cell, mg.gb.assignments[$index])}}<span class="text-danger small" ng-show="cell.late"> late</span></td>
+                  <td><b>{{avgOf(r)}}</b></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <p class="meta mt-2" ng-show="mg.gb.rows.length">Average = points earned out of points possible, counting graded assignments only.</p>
+        </div>
+
+        <!-- announcements -->
+        <div ng-if="mg.tab == 'announcements'" class="tab-panel">
+          <form class="panel-card mb-3" ng-if="mg.data.manage" ng-submit="postAnnouncement(mg.courseId)" novalidate>
+            <h3 class="panel-title">New announcement</h3>
+            <div class="mb-3"><label class="form-label" for="nTitle">Title</label><input id="nTitle" class="form-control" maxlength="150" ng-model="mg.ann.title"></div>
+            <div class="mb-3"><label class="form-label" for="nBody">Message</label><textarea id="nBody" class="form-control" rows="4" maxlength="5000" ng-model="mg.ann.body"></textarea></div>
+            <div class="text-danger small mb-2" ng-show="mg.ann.error" role="alert">{{mg.ann.error}}</div>
+            <button class="btn btn-brand" type="submit" ng-disabled="mg.ann.busy">Publish to enrolled students</button>
+          </form>
+          <div class="empty" ng-show="mg.data && !mg.data.announcements.length">No announcements yet.</div>
+          <div class="ann card-like" ng-repeat="x in mg.data.announcements">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <h3 class="ann-title">{{x.title}}</h3>
+              <button class="btn btn-link btn-sm text-danger p-0" ng-if="canModerate()" ng-click="deleteAnnouncement(x)">Delete</button>
+            </div>
+            <div class="meta mb-1">{{x.author}} &middot; {{when(x.createdAt)}}</div>
+            <p class="pre-line mb-0">{{x.body}}</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- COURSE EDITOR -->
+      <section ng-if="page=='editor' && ed">
+        <a href="#" class="back" ng-click="go('teach'); $event.preventDefault()">&larr; Back to my courses</a>
+        <div class="profile-form editor">
+          <h2>{{ed.id ? 'Edit course' : 'New course'}}</h2>
+          <div class="alert alert-danger py-2 small" ng-show="edError">{{edError}}</div>
+          <form ng-submit="saveCourse()">
+            <div class="mb-3"><label class="form-label">Title</label><input class="form-control" ng-model="ed.title" required></div>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-6"><label class="form-label">Subject</label>
+                <input class="form-control" list="catlist" ng-model="ed.category" required>
+                <datalist id="catlist"><option ng-repeat="cat in categories" value="{{cat}}"></option></datalist></div>
+              <div class="col-sm-6"><label class="form-label">Level</label>
+                <select class="form-select" ng-model="ed.level"><option>Beginner</option><option>Intermediate</option></select></div>
+            </div>
+            <div class="mb-3"><label class="form-label">Instructor name <small class="text-muted fw-normal">(shown on the course card and certificate)</small></label>
+              <input class="form-control" ng-model="ed.instructorName" ng-required="isAdmin()" placeholder="{{user.name}}"></div>
+            <div class="mb-3"><label class="form-label">Instructor bio <small class="text-muted fw-normal">(optional)</small></label>
+              <input class="form-control" ng-model="ed.instructorBio" placeholder="One line about the instructor"></div>
+            <div class="mb-3" ng-show="isAdmin()"><label class="form-label">Course manager <small class="text-muted fw-normal">(this person can edit the course)</small></label>
+              <select class="form-select" ng-model="ed.ownerId" ng-options="u.id as u.name for u in staff()"></select></div>
+            <div class="mb-3"><label class="form-label">Short description</label><input class="form-control" ng-model="ed.description" required></div>
+
+            <h5 class="section-title">Lessons</h5>
+            <p class="text-muted small">Each lesson can also have files (PDF, Word, PowerPoint, images, video&hellip;) and links. Students see them on the lesson page, under the text.</p>
+            <div class="text-danger small mb-2" ng-show="att.loadError" role="alert">The files of the lessons could not be loaded: {{att.loadError}}</div>
+            <div class="ed-block" ng-repeat="l in ed.lessons">
+              <div class="d-flex justify-content-between align-items-center mb-2"><b>Lesson {{$index + 1}}</b>
+                <button type="button" class="btn btn-link btn-sm text-danger p-0" ng-show="ed.lessons.length > 1" ng-click="removeAt(ed.lessons, $index)">Remove</button></div>
+              <input class="form-control mb-2" placeholder="Lesson title" ng-model="l.title">
+              <textarea class="form-control mb-2" rows="3" placeholder="Lesson text" ng-model="l.text"></textarea>
+              <textarea class="form-control code-input" rows="3" placeholder="Code example (optional)" ng-model="l.code"></textarea>
+              <!-- v2.2: files and links shown inside this lesson -->
+              <div class="lesson-att">
+                <div class="att-label">Files and links for this lesson <small class="text-muted fw-normal">(optional)</small></div>
+                <p class="meta small mb-1" ng-show="att.loading">Loading files&hellip;</p>
+                <ul class="att-list" ng-show="lessonAtt(l).length">
+                  <li ng-repeat="a in lessonAtt(l)" ng-class="{removed: a.removed}">
+                    <span class="att-kind" aria-hidden="true">{{kindOf(a)}}</span>
+                    <div class="att-main">
+                      <input class="form-control form-control-sm" ng-if="a.pending" ng-model="a.title" maxlength="150" aria-label="Title students see for {{a.file ? a.file.name : a.url}}">
+                      <b ng-if="!a.pending">{{a.title}}</b>
+                      <div class="meta">{{a.file ? a.file.name + ' \u00b7 ' + fileSize(a.file.size) : a.url}}<span ng-show="a.pending && !a.sending"> &middot; new, added when you save</span><span ng-show="a.removed"> &middot; deleted when you save</span><span ng-show="a.sending"> &middot; uploading{{a.prog.pct ? ' ' + a.prog.pct + '%' : ''}}&hellip;</span></div>
+                      <div class="text-danger small" ng-show="a.error" role="alert">{{a.error}}</div>
+                    </div>
+                    <a class="btn btn-link btn-sm p-0" ng-if="a.id && !a.removed" ng-href="{{a.file ? fileUrl(a.file) : a.url}}" target="_blank" rel="noopener noreferrer">Open</a>
+                    <button type="button" class="btn btn-link btn-sm p-0" ng-class="a.removed ? '' : 'text-danger'" ng-click="dropAtt(a)" ng-disabled="att.busy" aria-label="{{a.removed ? 'Keep' : 'Remove'}} {{a.title}}">{{a.removed ? 'Undo' : 'Remove'}}</button>
+                  </li>
+                </ul>
+                <p class="meta small mb-1" ng-if="!canAttach()">Only the course manager can add files and links.</p>
+                <div class="d-flex gap-2 flex-wrap mt-1" ng-if="canAttach()">
+                  <label class="btn btn-outline-secondary btn-sm file-btn mb-0">+ Add files<input type="file" multiple class="visually-hidden" files-picked="addFiles(l, $files)" ng-disabled="att.busy"></label>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" ng-click="openLink(l)" ng-hide="att.link[l.key]" ng-disabled="att.busy">+ Add link</button>
+                </div>
+                <div class="att-link" ng-if="att.link[l.key]">
+                  <div class="row g-2">
+                    <div class="col-sm-5"><input class="form-control form-control-sm" placeholder="Title, e.g. Intro video" maxlength="150" ng-model="att.link[l.key].title" ng-keydown="linkKey($event, l)" aria-label="Link title"></div>
+                    <div class="col-sm-7"><input type="text" inputmode="url" class="form-control form-control-sm" placeholder="https://" maxlength="1000" ng-model="att.link[l.key].url" ng-keydown="linkKey($event, l)" aria-label="Link address"></div>
+                  </div>
+                  <div class="d-flex gap-2 align-items-center flex-wrap mt-2">
+                    <button type="button" class="btn btn-brand btn-sm" ng-click="addLink(l)">Add link</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" ng-click="closeLink(l)">Cancel</button>
+                    <span class="text-danger small" ng-show="att.link[l.key].error" role="alert">{{att.link[l.key].error}}</span>
+                  </div>
+                </div>
+                <div class="text-danger small mt-1" ng-show="att.err[l.key]" role="alert">{{att.err[l.key]}}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" ng-click="addLesson()">+ Add lesson</button>
+
+            <h5 class="section-title">Quiz settings</h5>
+            <div class="row g-3 mb-2">
+              <div class="col-sm-4"><label class="form-label">Time limit <small class="text-muted fw-normal">(minutes)</small></label>
+                <input type="number" min="1" max="240" class="form-control" ng-model="ed.quizMinutes" placeholder="No limit"></div>
+              <div class="col-sm-4"><label class="form-label">Maximum attempts</label>
+                <input type="number" min="1" max="20" class="form-control" ng-model="ed.maxAttempts" placeholder="Unlimited"></div>
+              <div class="col-sm-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="shuf" ng-model="ed.shuffle"><label class="form-check-label" for="shuf">Shuffle questions and answers</label></div></div>
+            </div>
+            <p class="text-muted small">Leave time limit or attempts empty for no limit.</p>
+            <h5 class="section-title">Quiz questions</h5>
+            <p class="text-muted small">Students need 75% correct to pass. Tick the circle next to the right answer.</p>
+            <p class="small text-warning-emphasis" ng-show="ed.questions.length < 8">Tip: with fewer than 8 questions a student can pass by guessing. Add more if you can.</p>
+            <div class="ed-block" ng-repeat="q in ed.questions">
+              <div class="d-flex justify-content-between align-items-center mb-2"><b>Question {{$index + 1}}</b>
+                <button type="button" class="btn btn-link btn-sm text-danger p-0" ng-show="ed.questions.length > 1" ng-click="removeAt(ed.questions, $index)">Remove</button></div>
+              <input class="form-control mb-2" placeholder="Question" ng-model="q.q">
+              <div class="input-group mb-2" ng-repeat="o in q.options track by $index">
+                <div class="input-group-text"><input class="form-check-input mt-0" type="radio" name="ans{{$parent.$index}}" ng-model="q.answer" ng-value="$index" aria-label="Correct answer"></div>
+                <input class="form-control" placeholder="Answer {{$index + 1}}" ng-model="q.options[$index]">
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-sm" ng-click="addQuestion()">+ Add question</button>
+
+            <div class="mt-4 editor-actions">
+              <button class="btn btn-brand" type="submit" ng-disabled="att.busy">Save course</button>
+              <button class="btn btn-outline-secondary" type="button" ng-click="go('teach')" ng-disabled="att.busy">Cancel</button>
+              <span class="meta ms-2" ng-show="att.busy">{{att.status || 'Saving'}}&hellip;</span>
+              <div class="text-danger small mt-2" ng-show="edError && !att.busy" role="alert">{{edError}}</div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ADMIN (v2.3: one tab per part, each with its own address such as #/admin/students; v2.4: calmer lists, a page per user) -->
+      <script type="text/ng-template" id="adm-add-user.html">
+        <form class="table-card p-3 mb-3" ng-submit="addUser()" aria-label="Add a user">
+          <h3 class="adm-h">Add a user</h3>
+          <div class="alert alert-danger py-2 small" ng-show="nuError" role="alert">{{nuError}}</div>
+          <div class="row g-2">
+            <div class="col-md-4"><label class="form-label small mb-1" for="nuName">Full name</label><input id="nuName" class="form-control" placeholder="Full name" ng-model="nu.name" required></div>
+            <div class="col-md-4"><label class="form-label small mb-1" for="nuEmail">Email</label><input id="nuEmail" type="email" class="form-control" placeholder="Email" ng-model="nu.email" required></div>
+            <div class="col-md-4"><label class="form-label small mb-1" for="nuRole">Role</label><select id="nuRole" class="form-select" ng-model="nu.role" ng-options="r for r in roleChoices()"></select></div>
+            <div class="col-md-4"><label class="form-label small mb-1" for="nuPw">Password</label><div class="input-group" pw-field><input id="nuPw" type="password" class="form-control" placeholder="Password" ng-model="nu.password" autocomplete="new-password" required><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div></div>
+            <div class="col-md-4"><label class="form-label small mb-1" for="nuPw2">Confirm password</label><div class="input-group" pw-field><input id="nuPw2" type="password" class="form-control" placeholder="Confirm password" ng-model="nu.confirm" autocomplete="new-password" required><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div></div>
+            <div class="col-md-4 d-flex align-items-end gap-2"><button class="btn btn-brand flex-grow-1" type="submit">Add</button><button class="btn btn-outline-secondary" type="button" ng-click="adm.add = false">Cancel</button></div>
+          </div>
+          <p class="meta small mt-2 mb-0">The password needs at least 8 characters. Give it to the new user; they can change it under Edit profile.</p>
+        </form>
+      </script>
+      <section ng-if="page=='admin' && isAdmin()" class="admin-page">
+        <div class="admin-workspace">
+
+          <div class="admin-workspace-content">
+            <div class="page-head admin-page-head" ng-hide="adm.tab == 'overview'"><div class="admin-crumb">Admin <span aria-hidden="true">›</span> {{admSection().label}}</div><h1>{{admSection().label}}</h1><p>{{admSection().hint}}</p></div>
+
+        <!-- Overview: redesigned administrator dashboard -->
+        <div ng-if="adm.tab == 'overview'" class="tab-panel admin-dashboard">
+          <section class="admin-welcome">
+            <div class="admin-welcome-copy">
+              <span class="admin-eyebrow">LEARNHUB CONTROL CENTER</span>
+              <h1>{{dashboardGreeting()}}, {{user.name || 'Administrator'}}</h1>
+              <p>Here is what's happening across your learning platform today.</p>
+              <div class="admin-welcome-actions">
+                <button type="button" class="btn admin-primary-action" ng-click="admAdd('instructor')"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#plus"></use></svg> Add instructor</button>
+                <button type="button" class="btn admin-secondary-action" ng-click="admTab('announcements')">Publish announcement <svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#arrow-right"></use></svg></button>
+              </div>
+            </div>
+            <div class="admin-welcome-mark" aria-hidden="true"><img src="brand-icon.png" alt=""><i></i><b></b></div>
+          </section>
+
+          <div class="admin-stat-grid">
+            <button type="button" class="admin-stat-card" ng-click="admTab('students')">
+              <span class="admin-stat-icon admin-icon-blue" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#users"></use></svg></span>
+              <span class="admin-stat-copy"><small>STUDENTS</small><strong>{{count('student')}}</strong><em>Registered learners</em></span>
+              <span class="admin-stat-arrow" aria-hidden="true"><svg class="ui-icon"><use href="/vendor/tabler-icons.svg#arrow-right"></use></svg></span>
+            </button>
+            <button type="button" class="admin-stat-card" ng-click="admTab('instructors')">
+              <span class="admin-stat-icon admin-icon-cyan" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#school"></use></svg></span>
+              <span class="admin-stat-copy"><small>INSTRUCTORS</small><strong>{{count('instructor')}}</strong><em>Teaching staff</em></span>
+              <span class="admin-stat-arrow" aria-hidden="true"><svg class="ui-icon"><use href="/vendor/tabler-icons.svg#arrow-right"></use></svg></span>
+            </button>
+            <button type="button" class="admin-stat-card" ng-click="admTab('courses')">
+              <span class="admin-stat-icon admin-icon-violet" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#books"></use></svg></span>
+              <span class="admin-stat-copy"><small>COURSES</small><strong>{{courses.length}}</strong><em>Learning content</em></span>
+              <span class="admin-stat-arrow" aria-hidden="true"><svg class="ui-icon"><use href="/vendor/tabler-icons.svg#arrow-right"></use></svg></span>
+            </button>
+            <div class="admin-stat-card admin-stat-static">
+              <span class="admin-stat-icon admin-icon-amber" aria-hidden="true"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#users-group"></use></svg></span>
+              <span class="admin-stat-copy"><small>ENROLMENTS</small><strong>{{data.enrolments.length}}</strong><em>Course registrations</em></span>
+            </div>
+          </div>
+
+          
+
+          <div class="admin-dashboard-grid">
+            <section class="admin-panel admin-attention-panel">
+              <div class="admin-panel-heading"><div><span class="admin-section-kicker">PLATFORM HEALTH</span><h2>Needs attention</h2></div><span class="admin-health-indicator" ng-class="{'is-alert': admAttention().count || admBackupWarning()}"><i></i>{{admAttention().count || admBackupWarning() ? 'Action needed' : 'All clear'}}</span></div>
+              <p class="admin-clear-state" ng-hide="admAttention().count || admBackupWarning()"><span><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#circle-check"></use></svg></span>  Nothing needs your attention right now. Your platform is looking good.</p>
+              <ul class="attn-list admin-attn-list">
+                <li ng-show="admBackupWarning()"><span class="attn-dot" aria-hidden="true"></span><span>{{admBackupWarning()}}</span><button type="button" class="btn btn-link btn-sm p-0" ng-click="admTab('backups')">Open backups</button></li>
+                <li ng-show="admAttention().stuck.length"><span class="attn-dot" aria-hidden="true"></span><span><b>{{admAttention().stuck.length}}</b> {{admAttention().stuck.length == 1 ? 'student has' : 'students have'}} used all quiz tries without passing. Their instructor can give another try.<span class="attn-names"><span ng-repeat="x in admAttention().stuck | limitTo:5"><button type="button" class="btn btn-link btn-sm p-0" ng-click="openUser(x.u)">{{x.u.name}}</button> <span class="meta">({{x.c.title}})</span>{{$last ? '' : ', '}}</span><span class="meta" ng-show="admAttention().stuck.length > 5"> and {{admAttention().stuck.length - 5}} more</span></span></span></li>
+                <li ng-show="admAttention().empty.length"><span class="attn-dot" aria-hidden="true"></span><span><b>{{admAttention().empty.length}}</b> {{admAttention().empty.length == 1 ? 'course has' : 'courses have'}} no students yet: <span class="meta">{{admAttention().emptyNames}}</span></span><button type="button" class="btn btn-link btn-sm p-0" ng-click="admTab('courses')">Open courses</button></li>
+                <li ng-show="admAttention().idle"><span class="attn-dot" aria-hidden="true"></span><span><b>{{admAttention().idle}}</b> {{admAttention().idle == 1 ? 'student is' : 'students are'}} not enrolled in any course.</span><button type="button" class="btn btn-link btn-sm p-0" ng-click="admShowIdle()">Show them</button></li>
+              </ul>
+            </section>
+            <section class="admin-panel admin-backup-panel" ng-show="bk">
+              <div class="admin-panel-heading"><div><span class="admin-section-kicker">DATA PROTECTION</span><h2>Backup status</h2></div><span class="admin-backup-symbol"><svg class="ui-icon" aria-hidden="true"><use href="/vendor/tabler-icons.svg#database-export"></use></svg></span></div>
+              <strong class="admin-backup-value" ng-class="{'text-danger': !bk.items.length}">{{bk.items.length ? 'Protected' : 'No backup yet'}}</strong>
+              <p ng-show="bk.items.length">Last backup {{when(bk.items[0].at)}} · {{ago(bk.items[0].at)}}.</p>
+              <p ng-hide="bk.items.length">Create a backup to protect your platform data.</p>
+              <p class="text-danger" ng-show="bk.lastError" role="alert">{{bk.lastError}}</p>
+              <button type="button" class="btn btn-link btn-sm p-0" ng-click="admTab('backups')">Manage backups →</button>
+            </section>
+          </div>
+
+          <div class="admin-dashboard-grid admin-insights-grid">
+            <section class="admin-panel">
+              <div class="admin-panel-heading"><div><span class="admin-section-kicker">LEARNING ACTIVITY</span><h2>Most popular courses</h2></div><button type="button" class="admin-text-link" ng-click="admTab('courses')">View all →</button></div>
+              <p class="meta mb-2" ng-hide="admTopCourses().length">There are no courses yet.</p>
+              <ul class="bars admin-course-bars" ng-show="admTopCourses().length">
+                <li ng-repeat="c in admTopCourses() track by c.id"><div class="bar-label"><span class="text-truncate">{{c.title}}</span><span class="meta text-nowrap">{{studentCount(c)}} enrolled · {{finishedCount(c)}} finished</span></div><div class="bar" role="img" aria-label="{{studentCount(c)}} enrolled, {{finishedCount(c)}} finished"><span class="bar-all" ng-style="{width: admBar(studentCount(c))}"></span><span class="bar-done" ng-style="{width: admBar(finishedCount(c))}"></span></div></li>
+              </ul>
+              <p class="meta small mb-0" ng-show="admTopCourses().length"><span class="key key-done"></span> finished <span class="key key-all ms-2"></span> still learning</p>
+            </section>
+            <section class="admin-panel">
+              <div class="admin-panel-heading"><div><span class="admin-section-kicker">LATEST REGISTRATIONS</span><h2>Newest students</h2></div><button type="button" class="admin-text-link" ng-click="admTab('students')">View all →</button></div>
+              <p class="meta mb-2" ng-hide="admNewest('student').length">No students have registered yet.</p>
+              <ul class="adm-mini admin-newest-list" ng-show="admNewest('student').length">
+                <li ng-repeat="u in admNewest('student') track by u.id"><span class="who"><span class="avatar avatar-xs"><img ng-if="u.photo" ng-src="{{u.photo}}" alt=""><span ng-if="!u.photo">{{initials(u.name)}}</span></span><span><button type="button" class="btn btn-link p-0 who-name" ng-click="openUser(u)">{{u.name}}</button><span class="meta d-block">{{u.email}}</span></span></span><span class="admin-enrolment-count">{{enrolCount(u)}} {{enrolCount(u) == 1 ? 'course' : 'courses'}}</span></li>
+              </ul>
+            </section>
+          </div>
+        </div>
+
+        <!-- Students -->
+        <div ng-if="adm.tab == 'students'" class="tab-panel">
+          <div class="adm-bar">
+            <input type="search" class="form-control" placeholder="Search by name or email" aria-label="Search students by name or email" ng-model="adm.q.students" ng-model-options="{debounce: 200}" ng-change="admFirst('students')">
+            <select class="form-select" aria-label="Show the students of one course" ng-model="adm.course" ng-change="admFirst('students')" ng-options="c.id as c.title for c in admCourseChoices()"><option value="">All courses</option></select>
+            <select class="form-select" aria-label="Sort students" ng-model="adm.sort.students" ng-change="admFirst('students')"><option value="name">Name (A to Z)</option><option value="new">Newest first</option></select>
+          </div>
+          <p class="meta small">Students make their own account with "Register" on the sign-in page. Click a student to see their courses, give them a new password or delete them.</p>
+          <div class="empty" ng-show="!admRows('students').total">{{count('student') ? 'No student matches your search.' : 'No students have registered yet.'}}</div>
+          <div class="table-card" ng-show="admRows('students').total"><div class="table-responsive">
+            <table class="table align-middle mb-0 adm-table">
+              <thead><tr><th scope="col">Student</th><th scope="col">Courses</th><th scope="col" class="d-none d-sm-table-cell">Finished</th><th scope="col" class="position-relative"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody>
+                <tr ng-repeat="u in admRows('students').rows track by u.id" class="adm-row" ng-click="openUser(u)">
+                  <td><span class="who"><span class="avatar avatar-xs"><img ng-if="u.photo" ng-src="{{u.photo}}" alt=""><span ng-if="!u.photo">{{initials(u.name)}}</span></span>
+                    <span><button type="button" class="btn btn-link p-0 who-name" ng-click="openUser(u); $event.stopPropagation()">{{u.name}}</button><span class="meta d-block">{{u.email}}</span></span></span></td>
+                  <td>{{enrolCount(u)}}</td>
+                  <td class="d-none d-sm-table-cell"><span class="mini-bar" aria-hidden="true"><span ng-style="{width: admPct(finishedBy(u), enrolCount(u))}"></span></span> <span class="meta">{{finishedBy(u)}} of {{enrolCount(u)}}</span></td>
+                  <td class="text-end"><span class="chev" aria-hidden="true">&rsaquo;</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <nav class="adm-pager" ng-show="admRows('students').total" aria-label="Pages of the student list">
+            <span class="meta">Showing {{admRows('students').from}}&ndash;{{admRows('students').to}} of {{admRows('students').total}}</span>
+            <span class="adm-pages" ng-show="admRows('students').pages > 1">
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('students', -1)" ng-disabled="admRows('students').page <= 1">&lsaquo; Previous</button>
+              <span class="meta">Page {{admRows('students').page}} of {{admRows('students').pages}}</span>
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('students', 1)" ng-disabled="admRows('students').page >= admRows('students').pages">Next &rsaquo;</button>
+            </span>
+          </nav>
+        </div>
+
+        <!-- Instructors -->
+        <div ng-if="adm.tab == 'instructors'" class="tab-panel">
+          <div class="adm-bar">
+            <input type="search" class="form-control" placeholder="Search by name or email" aria-label="Search instructors by name or email" ng-model="adm.q.instructors" ng-model-options="{debounce: 200}" ng-change="admFirst('instructors')">
+            <select class="form-select" aria-label="Sort instructors" ng-model="adm.sort.instructors" ng-change="admFirst('instructors')"><option value="name">Name (A to Z)</option><option value="new">Newest first</option></select>
+            <button type="button" class="btn btn-brand" ng-click="admAdd('instructor')" aria-expanded="{{adm.add ? 'true' : 'false'}}">+ Add instructor</button>
+          </div>
+          <div ng-if="adm.add" adm-add-user></div>
+          <div class="empty" ng-show="!admRows('instructors').total">{{count('instructor') ? 'No instructor matches your search.' : 'No instructors yet. Press "+ Add instructor".'}}</div>
+          <div class="table-card" ng-show="admRows('instructors').total"><div class="table-responsive">
+            <table class="table align-middle mb-0 adm-table">
+              <thead><tr><th scope="col">Instructor</th><th scope="col">Courses</th><th scope="col">Students</th><th scope="col" class="d-none d-sm-table-cell">Finished</th><th scope="col" class="position-relative"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody>
+                <tr ng-repeat="u in admRows('instructors').rows track by u.id" class="adm-row" ng-click="openUser(u)">
+                  <td><span class="who"><span class="avatar avatar-xs"><img ng-if="u.photo" ng-src="{{u.photo}}" alt=""><span ng-if="!u.photo">{{initials(u.name)}}</span></span>
+                    <span><button type="button" class="btn btn-link p-0 who-name" ng-click="openUser(u); $event.stopPropagation()">{{u.name}}</button><span class="meta d-block">{{u.email}}</span></span></span></td>
+                  <td>{{courseCount(u)}}</td><td>{{teachStudents(u)}}</td><td class="d-none d-sm-table-cell">{{teachFinished(u)}}</td>
+                  <td class="text-end"><span class="chev" aria-hidden="true">&rsaquo;</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <nav class="adm-pager" ng-show="admRows('instructors').total" aria-label="Pages of the instructor list">
+            <span class="meta">Showing {{admRows('instructors').from}}&ndash;{{admRows('instructors').to}} of {{admRows('instructors').total}}</span>
+            <span class="adm-pages" ng-show="admRows('instructors').pages > 1">
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('instructors', -1)" ng-disabled="admRows('instructors').page <= 1">&lsaquo; Previous</button>
+              <span class="meta">Page {{admRows('instructors').page}} of {{admRows('instructors').pages}}</span>
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('instructors', 1)" ng-disabled="admRows('instructors').page >= admRows('instructors').pages">Next &rsaquo;</button>
+            </span>
+          </nav>
+        </div>
+
+        <!-- Admins -->
+        <div ng-if="adm.tab == 'admins'" class="tab-panel">
+          <div class="adm-bar">
+            <p class="meta mb-0 flex-grow-1">{{iAmOwner() ? 'You are the main admin (owner): only you can add or remove admins.' : 'Only the main admin (marked owner) can add or remove admins.'}}</p>
+            <button type="button" class="btn btn-brand" ng-show="iAmOwner()" ng-click="admAdd('admin')" aria-expanded="{{adm.add ? 'true' : 'false'}}">+ Add admin</button>
+          </div>
+          <div ng-if="adm.add" adm-add-user></div>
+          <div class="table-card"><div class="table-responsive">
+            <table class="table align-middle mb-0 adm-table">
+              <thead><tr><th scope="col">Admin</th><th scope="col" class="position-relative"><span class="visually-hidden">Open</span></th></tr></thead>
+              <tbody>
+                <tr ng-repeat="u in byRole('admin') track by u.id" class="adm-row" ng-click="openUser(u)">
+                  <td><span class="who"><span class="avatar avatar-xs"><img ng-if="u.photo" ng-src="{{u.photo}}" alt=""><span ng-if="!u.photo">{{initials(u.name)}}</span></span>
+                    <span><button type="button" class="btn btn-link p-0 who-name" ng-click="openUser(u); $event.stopPropagation()">{{u.name}}</button> <span class="role-badge" ng-show="isOwner(u)">owner</span> <span class="meta" ng-show="u.id == user.id">(you)</span><span class="meta d-block">{{u.email}}</span></span></span></td>
+                  <td class="text-end"><span class="chev" aria-hidden="true">&rsaquo;</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <!-- Courses -->
+        <div ng-if="adm.tab == 'courses'" class="tab-panel">
+          <div class="adm-bar">
+            <input type="search" class="form-control" placeholder="Search by title, subject or instructor" aria-label="Search courses by title, subject or instructor" ng-model="adm.q.courses" ng-model-options="{debounce: 200}" ng-change="admFirst('courses')">
+            <select class="form-select" aria-label="Sort courses" ng-model="adm.sort.courses" ng-change="admFirst('courses')"><option value="title">Title (A to Z)</option><option value="new">Newest first</option><option value="students">Most students</option></select>
+          </div>
+          <p class="meta small">"Tools" opens the materials, assignments, gradebook and announcements of a course (view only for an instructor's course).</p>
+          <div class="empty" ng-show="!admRows('courses').total">{{courses.length ? 'No course matches your search.' : 'There are no courses yet.'}}</div>
+          <div class="table-card" ng-show="admRows('courses').total"><div class="table-responsive">
+            <table class="table align-middle mb-0 adm-table stack-sm">
+              <thead><tr><th scope="col">Course</th><th scope="col" class="d-none d-sm-table-cell">Instructor</th><th scope="col">Students</th><th scope="col" class="position-relative"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody>
+                <tr ng-repeat="c in admRows('courses').rows track by c.id">
+                  <td><b class="fw-semibold">{{c.title}}</b><span class="meta d-block">{{c.category}} &middot; {{c.level}}</span><span class="meta d-block d-sm-none">{{c.instructor.name}}</span></td>
+                  <td class="d-none d-sm-table-cell">{{c.instructor.name}}</td>
+                  <td data-label="Students"><span class="mini-bar" aria-hidden="true"><span ng-style="{width: admPct(finishedCount(c), studentCount(c))}"></span></span> <span class="meta">{{studentCount(c)}} enrolled, {{finishedCount(c)}} finished</span></td>
+                  <td class="text-end text-nowrap row-actions">
+                    <button class="btn btn-plain btn-sm" ng-click="openTools(c)">Tools</button>
+                    <button class="btn btn-plain btn-sm" ng-show="c.ownerId == user.id || isAdmin()" ng-click="editCourse(c)">Edit</button>
+                    <button class="btn btn-outline-danger btn-sm" ng-show="c.ownerId == user.id || isAdmin()" ng-click="deleteCourse(c)">Delete</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+          <nav class="adm-pager" ng-show="admRows('courses').total" aria-label="Pages of the course list">
+            <span class="meta">Showing {{admRows('courses').from}}&ndash;{{admRows('courses').to}} of {{admRows('courses').total}}</span>
+            <span class="adm-pages" ng-show="admRows('courses').pages > 1">
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('courses', -1)" ng-disabled="admRows('courses').page <= 1">&lsaquo; Previous</button>
+              <span class="meta">Page {{admRows('courses').page}} of {{admRows('courses').pages}}</span>
+              <button type="button" class="btn btn-plain btn-sm" ng-click="admGo('courses', 1)" ng-disabled="admRows('courses').page >= admRows('courses').pages">Next &rsaquo;</button>
+            </span>
+          </nav>
+        </div>
+
+        <!-- One user (v2.4): their courses and progress, a new password, delete -->
+        <div ng-if="adm.tab == 'user'" class="tab-panel">
+          <a href="" class="back" ng-click="admTab(adm.from); $event.preventDefault()">&larr; Back to {{admFromLabel()}}</a>
+          <div class="empty mt-3" ng-hide="admUser()">This user does not exist (any more).</div>
+          <div ng-show="admUser()" class="mt-3">
+            <div class="table-card p-3 user-head">
+              <span class="avatar avatar-lg"><img ng-if="admUser().photo" ng-src="{{admUser().photo}}" alt=""><span ng-if="!admUser().photo">{{initials(admUser().name || '')}}</span></span>
+              <div class="flex-grow-1">
+                <h3 class="mb-1 user-name">{{admUser().name}} <span class="role-badge role-{{admUser().role}}">{{admUser().role}}</span> <span class="role-badge" ng-show="isOwner(admUser())">owner</span> <span class="meta fs-6" ng-show="admUser().id == user.id">(you)</span></h3>
+                <div class="meta">{{admUser().email}}</div>
+                <div class="mt-2" ng-show="admUser().role == 'student'">Enrolled in <b>{{enrolCount(admUser())}}</b> {{enrolCount(admUser()) == 1 ? 'course' : 'courses'}}, finished <b>{{finishedBy(admUser())}}</b>.</div>
+                <div class="mt-2" ng-show="admUser().role == 'instructor'">Teaches <b>{{courseCount(admUser())}}</b> {{courseCount(admUser()) == 1 ? 'course' : 'courses'}} with <b>{{teachStudents(admUser())}}</b> enrolled students, <b>{{teachFinished(admUser())}}</b> finished.</div>
+              </div>
+            </div>
+
+            <div ng-show="admUser().role == 'student'">
+              <h3 class="adm-h mt-4">Courses</h3>
+              <div class="empty" ng-hide="admUserEnrolments().length">Not enrolled in any course.</div>
+              <div class="table-card" ng-show="admUserEnrolments().length"><div class="table-responsive">
+                <table class="table align-middle mb-0 adm-table">
+                  <thead><tr><th scope="col">Course</th><th scope="col">Lessons done</th><th scope="col">Quiz</th><th scope="col" class="position-relative"><span class="visually-hidden">Actions</span></th></tr></thead>
+                  <tbody>
+                    <tr ng-repeat="x in admUserEnrolments() track by x.c.id">
+                      <td><b class="fw-semibold">{{x.c.title}}</b><span class="meta d-block">{{x.c.instructor.name}}</span></td>
+                      <td><span class="mini-bar" aria-hidden="true"><span ng-style="{width: progress(x.e) + '%'}"></span></span> <span class="meta">{{x.e.done.length}} of {{x.c.lessons.length}} ({{progress(x.e)}}%)</span></td>
+                      <td><span ng-show="x.e.passed" class="state-ok">Passed, {{x.e.score}}/{{x.e.total}}</span>
+                        <span ng-show="!x.e.passed && x.c.maxAttempts && x.e.attempts >= x.c.maxAttempts" class="state-bad">No tries left ({{x.e.attempts}} of {{x.c.maxAttempts}})</span>
+                        <span ng-show="!x.e.passed && !(x.c.maxAttempts && x.e.attempts >= x.c.maxAttempts)" class="meta">{{x.e.attempts ? x.e.attempts + (x.e.attempts == 1 ? ' try' : ' tries') + ', not passed yet' : 'Not taken yet'}}</span></td>
+                      <td class="text-end"><button class="btn btn-plain btn-sm" ng-click="openTools(x.c)">Tools</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div></div>
+            </div>
+
+            <div ng-show="admUser().role == 'instructor'">
+              <h3 class="adm-h mt-4">Courses</h3>
+              <div class="empty" ng-hide="admUserCourses().length">No courses yet.</div>
+              <div class="table-card" ng-show="admUserCourses().length"><div class="table-responsive">
+                <table class="table align-middle mb-0 adm-table">
+                  <thead><tr><th scope="col">Course</th><th scope="col">Students</th><th scope="col" class="position-relative"><span class="visually-hidden">Actions</span></th></tr></thead>
+                  <tbody>
+                    <tr ng-repeat="c in admUserCourses() track by c.id">
+                      <td><b class="fw-semibold">{{c.title}}</b><span class="meta d-block">{{c.category}} &middot; {{c.level}}</span></td>
+                      <td><span class="mini-bar" aria-hidden="true"><span ng-style="{width: admPct(finishedCount(c), studentCount(c))}"></span></span> <span class="meta">{{studentCount(c)}} enrolled, {{finishedCount(c)}} finished</span></td>
+                      <td class="text-end"><button class="btn btn-plain btn-sm" ng-click="openTools(c)">Tools</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div></div>
+            </div>
+
+            <h3 class="adm-h mt-4">Account</h3>
+            <div class="table-card p-3">
+              <p class="meta mb-0" ng-show="admUser().id == user.id">This is your own account. Change your name or password under Edit profile (your picture at the top right).</p>
+              <p class="meta mb-0" ng-show="admUser().id != user.id && !canManage(admUser())">Only the main admin can change or remove {{isOwner(admUser()) ? 'the main admin account' : 'other admins'}}.</p>
+              <div ng-if="canManage(admUser())">
+                <form ng-submit="admResetPw()" novalidate aria-label="Give a new password">
+                  <h4 class="adm-h4">Give a new password</h4>
+                  <p class="meta small">For someone who forgot theirs. They are signed out on every device and sign in with the new password, which you give them yourself.</p>
+                  <div class="row g-2 align-items-end">
+                    <div class="col-md-4"><label class="form-label small mb-1" for="rpPw">New password</label><div class="input-group" pw-field><input id="rpPw" type="password" class="form-control" ng-model="adm.pw.password" autocomplete="new-password"><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div></div>
+                    <div class="col-md-4"><label class="form-label small mb-1" for="rpPw2">Confirm new password</label><div class="input-group" pw-field><input id="rpPw2" type="password" class="form-control" ng-model="adm.pw.confirm" autocomplete="new-password"><button class="btn btn-outline-secondary" type="button" aria-pressed="false" aria-label="Show or hide password">Show</button></div></div>
+                    <div class="col-md-4 d-flex gap-2"><button type="button" class="btn btn-plain" ng-click="admMakePw()">Make one for me</button><button type="submit" class="btn btn-brand flex-grow-1" ng-disabled="adm.pw.busy">Save new password</button></div>
+                  </div>
+                  <p class="small mt-2 mb-0" ng-show="adm.pw.made && !adm.pw.done">Suggested password: <code class="pw-code">{{adm.pw.made}}</code> &mdash; write it down, then press Save new password.</p>
+                  <p class="text-danger small mt-2 mb-0" ng-show="adm.pw.error" role="alert">{{adm.pw.error}}</p>
+                  <p class="state-ok small mt-2 mb-0" ng-show="adm.pw.done" role="status">{{adm.pw.done}}</p>
+                </form>
+                <hr>
+                <h4 class="adm-h4">{{admUser().role == 'instructor' ? 'Remove this instructor' : admUser().role == 'admin' ? 'Delete this admin' : 'Delete this student'}}</h4>
+                <p class="meta small" ng-show="admUser().role == 'student'">Their account, enrolments, quiz results and hand-ins are deleted. This cannot be undone.</p>
+                <p class="meta small" ng-show="admUser().role == 'instructor'">Their account is deleted and their {{courseCount(admUser())}} {{courseCount(admUser()) == 1 ? 'course moves' : 'courses move'}} to you, with all students and materials.</p>
+                <p class="meta small" ng-show="admUser().role == 'admin'">Their admin account is deleted.</p>
+                <button type="button" class="btn btn-outline-danger btn-sm" ng-click="deleteUser(admUser())">{{admUser().role == 'instructor' ? 'Remove instructor' : 'Delete ' + admUser().role}}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Announcements (v2.1: site-wide announcements) -->
+        <div ng-if="adm.tab == 'announcements'" class="tab-panel">
+          <form class="table-card p-3" ng-submit="postAnnouncement()" novalidate aria-label="Publish a site-wide announcement">
+            <h3 class="adm-h">Publish a site-wide announcement</h3>
+            <div class="row g-3">
+              <div class="col-md-8"><label class="form-label" for="aaTitle">Title</label><input id="aaTitle" class="form-control" maxlength="150" ng-model="adminAnn.title"></div>
+              <div class="col-md-4"><label class="form-label" for="aaAud">Send to</label>
+                <select id="aaAud" class="form-select" ng-model="adminAnn.audience">
+                  <option value="all">Everyone</option><option value="student">All students</option><option value="instructor">All instructors</option>
+                </select></div>
+              <div class="col-12"><label class="form-label" for="aaBody">Message</label><textarea id="aaBody" class="form-control" rows="3" maxlength="5000" ng-model="adminAnn.body"></textarea></div>
+            </div>
+            <div class="text-danger small mt-2" ng-show="adminAnn.error" role="alert">{{adminAnn.error}}</div>
+            <button class="btn btn-brand mt-3" type="submit" ng-disabled="adminAnn.busy">Publish announcement</button>
+          </form>
+          <h3 class="adm-h mt-4">All announcements</h3>
+          <div class="empty" ng-hide="feed.length">There are no announcements yet.</div>
+          <div class="table-card" ng-show="feed.length"><div class="table-responsive">
+            <table class="table align-middle mb-0 stack-sm">
+              <thead><tr><th scope="col">Announcement</th><th scope="col">For</th><th scope="col">By</th><th scope="col">Actions</th></tr></thead>
+              <tbody>
+                <tr ng-repeat="x in feed">
+                  <td><b>{{x.title}}</b><div class="meta pre-line">{{x.body | limitTo:160}}{{x.body.length > 160 ? '\u2026' : ''}}</div></td>
+                  <td data-label="For">{{audienceText(x)}}</td>
+                  <td data-label="By">{{x.author}}<div class="meta">{{ago(x.createdAt)}}</div></td>
+                  <td class="text-nowrap row-actions"><button class="btn btn-outline-danger btn-sm" ng-click="deleteAnnouncement(x)">Delete</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div></div>
+        </div>
+
+        <!-- Backups (v2.1) -->
+        <div ng-if="adm.tab == 'backups'" class="tab-panel">
+          <div class="table-card p-3">
+            <p class="mb-2" ng-show="bk">
+              <span ng-show="bk.hours > 0">A backup is made automatically every {{bk.hours}} hours.</span>
+              <span ng-hide="bk.hours > 0"><b>Automatic backups are turned off</b> (BACKUP_HOURS=0).</span>
+              The newest {{bk.keep}} are kept in <code>{{bk.dir}}</code>, together with a copy of every uploaded file ({{bk.uploads.count}} file{{bk.uploads.count == 1 ? '' : 's'}}, {{fileSize(bk.uploads.bytes)}}).
+            </p>
+            <p class="mb-2" ng-show="bk"><span ng-show="bk.items.length">Last backup: <b>{{when(bk.items[0].at)}}</b> ({{ago(bk.items[0].at)}}).</span><b ng-hide="bk.items.length">There is no backup yet.</b></p>
+            <p class="text-danger small" ng-show="bk.lastError" role="alert">The last backup failed: {{bk.lastError}}</p>
+            <button class="btn btn-brand btn-sm" ng-click="backupNow()" ng-disabled="bkBusy">Back up now</button>
+            <div class="table-responsive mt-3" ng-show="bk.items.length">
+              <table class="table table-sm align-middle mb-0">
+                <thead><tr><th scope="col">Backup</th><th scope="col">Made</th><th scope="col">Size</th></tr></thead>
+                <tbody><tr ng-repeat="b in bk.items | limitTo:5"><td><code>{{b.name}}</code></td><td>{{when(b.at)}}</td><td>{{fileSize(b.size)}}</td></tr></tbody>
+              </table>
+            </div>
+            <p class="meta mt-3 mb-0">To restore a backup: stop the server, run <code>npm run restore</code> to list the backups, then <code>npm run restore -- &lt;name&gt;</code>, and start the server again. Copy the backups folder to another computer or cloud storage regularly, so a broken disk cannot take the backups with it.</p>
+          </div>
+        </div>
+          </div>
+        </div>
+      </section>
+    </main>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/angular-1.8.3.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

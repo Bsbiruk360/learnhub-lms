@@ -1,0 +1,20 @@
+services:
+  learnhub:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_FILE: /data/lms.db
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /data/backups
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@learnhub.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env before starting}
+      # Empty = Secure cookies + HSTS (production mode). Set SECURE=0 only for plain-HTTP testing on a private network.
+      SECURE: ${SECURE:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    volumes:
+      - learnhub_data:/data
+volumes:
+  learnhub_data:

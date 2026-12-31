@@ -1,0 +1,13 @@
+{
+  "name": "learnhub-lms",
+  "version": "2.9.14",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "restore": "node --no-warnings restore.js",
+    "test": "node --no-warnings --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
